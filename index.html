@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>英語 演習ドリル（11月復習 → 1月模試対策）｜Cloudflare D1 対応版</title>
+<title>repegra｜英語 演習アプリ（新JSONフォーマット対応）</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -16,7 +16,6 @@
     --ok-bg: #ecfdf5;
     --ng: #b91c1c;
     --ng-bg: #fef2f2;
-    --warn: #b45309;
     --border: #cbd5e1;
   }
   * { box-sizing: border-box; }
@@ -56,7 +55,7 @@
   .btn-primary:hover { background: var(--accent); }
   .btn-nav { background: #1e293b; color: #fff; border-color: #334155; }
   .btn-nav.active { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
-  .wrap { max-width: 980px; margin: 16px auto; padding: 0 14px 40px; }
+  .wrap { max-width: 1000px; margin: 16px auto; padding: 0 14px 40px; }
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -65,7 +64,7 @@
     margin-bottom: 14px;
     box-shadow: 0 1px 2px rgba(15,23,42,.04);
   }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
   .kpi {
     background: #f8fafc;
     border: 1px solid var(--border);
@@ -74,30 +73,50 @@
     padding: 10px 12px;
   }
   .kpi .lbl { font-size: 0.76rem; color: var(--muted); font-weight: 700; }
-  .kpi .val { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+  .kpi .val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
   .track-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .pill {
     padding: 5px 11px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: #fff;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
   }
   .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 0.8rem; }
+  .section-banner {
+    background: #eff6ff;
+    border-left: 4px solid var(--accent);
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+  }
+  .section-banner .sec-title { font-weight: 800; font-size: 0.92rem; color: var(--accent); }
+  .section-banner .sec-inst { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
   .q-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
-  .tag { display: inline-block; background: #eff6ff; color: var(--accent); border: 1px solid #bfdbfe; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; }
+  .tag { display: inline-block; background: #eff6ff; color: var(--accent); border: 1px solid #bfdbfe; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 0.74rem; }
   .tag-star { background: #fefce8; color: #854d0e; border-color: #fde047; letter-spacing: 1px; }
   .tag-season { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
   .tag-rate { background: #f0fdf4; color: #047857; border-color: #86efac; }
   .tag-rate.low { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
   .tag-rate.mid { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
   .tag-rate.na { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
-  .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 0.8rem; }
+  .passage-box {
+    background: #fafafa;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 0.98rem;
+    line-height: 1.65;
+  }
+  .passage-meta { font-family: "Yu Gothic", "Meiryo", sans-serif; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
   .prompt {
     font-family: "Times New Roman", Georgia, serif;
-    font-size: 1.12rem;
+    font-size: 1.14rem;
     white-space: pre-line;
     padding: 12px 14px;
     background: #f8fafc;
@@ -105,6 +124,7 @@
     border-radius: 4px;
     margin-bottom: 12px;
   }
+  .prompt.dialogue { border-left-color: #0284c7; background: #f0f9ff; }
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
   .choice-btn {
@@ -127,35 +147,43 @@
   }
   .feedback {
     margin-top: 12px;
-    padding: 11px 13px;
+    padding: 12px 14px;
     border-radius: 8px;
-    font-size: 0.88rem;
-    white-space: pre-line;
+    font-size: 0.87rem;
   }
   .feedback.ok { background: var(--ok-bg); border: 1px solid #6ee7b7; }
   .feedback.ng { background: var(--ng-bg); border: 1px solid #fca5a5; }
+  .fb-grid { display: grid; gap: 6px; margin-top: 8px; }
+  .fb-row {
+    background: rgba(255,255,255,0.75);
+    border: 1px solid rgba(15,23,42,0.08);
+    border-radius: 6px;
+    padding: 6px 10px;
+    white-space: pre-line;
+  }
+  .fb-label { font-weight: 800; color: var(--accent); font-size: 0.78rem; margin-right: 6px; }
+  .opt-notes { margin: 4px 0 0 0; padding-left: 18px; font-size: 0.82rem; }
+  .opt-notes li.opt-ok { color: var(--ok); font-weight: 700; }
   table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
   th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
   th { background: #eff6ff; color: var(--accent); text-align: center; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .ctr { text-align: center; }
   .hidden { display: none !important; }
-  .sync-badge {
-    font-size: 0.72rem;
-    background: #334155;
-    color: #e2e8f0;
-    padding: 3px 8px;
-    border-radius: 999px;
-  }
+  .sync-badge { font-size: 0.72rem; background: #334155; color: #e2e8f0; padding: 3px 8px; border-radius: 999px; }
+  details.script-box { margin-top: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  details.script-box summary { cursor: pointer; font-weight: 700; font-size: 0.84rem; color: var(--accent); }
+  audio { width: 100%; margin: 8px 0; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>英語 演習ドリル（11月復習 → 1月模試対策）</h1>
-    <div class="sub" id="userLabel">ローカル保存モード（Cloudflare D1 接続準備済）</div>
+    <h1>repegra｜英語 演習アプリ</h1>
+    <div class="sub" id="userLabel">新JSONスキーマ対応（<code>data/*.json</code> 読込・オフライン自動フォールバック）</div>
   </div>
   <div class="nav-btns">
+    <span class="sync-badge" id="dataModeBadge">Schema: v1.0</span>
     <span class="sync-badge" id="syncBadge">Storage: localStorage</span>
     <button class="btn btn-nav active" id="tabStudent" onclick="switchView('student')">生徒用：演習</button>
     <button class="btn btn-nav" id="tabHistory" onclick="switchView('history')">学習履歴</button>
@@ -173,11 +201,13 @@
           <input id="studentNameInput" type="text" placeholder="例：1-1 #01 山田" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
           <button class="btn" onclick="saveStudentProfile()">切替</button>
         </div>
-        <button class="btn" onclick="startWrongOnly()">間違えた問題だけリベンジ</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn" onclick="startWrongOnly()">間違えた問題だけリベンジ</button>
+        </div>
       </div>
       <div class="track-bar" id="trackBar"></div>
       <div class="filter-row">
-        <strong>難易度フィルタ：</strong>
+        <strong>難易度：</strong>
         <button class="pill active" id="sf-0" onclick="setStarFilter(0)">すべて</button>
         <button class="pill" id="sf-1" onclick="setStarFilter(1)">★☆☆ 基礎</button>
         <button class="pill" id="sf-2" onclick="setStarFilter(2)">★★☆ 標準</button>
@@ -193,12 +223,16 @@
         <select id="unitFilter" onchange="setUnitFilter(this.value)" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; max-width:210px;">
           <option value="">すべての単元</option>
         </select>
-        <span style="margin-left:auto; color:#475569;" id="filteredCount"></span>
+        <span style="margin-left:auto; color:#475569; font-weight:700;" id="filteredCount"></span>
       </div>
       <div class="grid-4" id="kpiBar"></div>
     </div>
 
     <div class="card" id="quizCard">
+      <div class="section-banner" id="secBanner">
+        <div class="sec-title" id="secTitle">読み込み中…</div>
+        <div class="sec-inst" id="secInst"></div>
+      </div>
       <div class="q-meta">
         <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
           <span class="tag" id="qTrackTag"></span>
@@ -211,6 +245,8 @@
         </div>
         <div id="qCounter" style="font-weight:700;"></div>
       </div>
+      <div id="audioArea"></div>
+      <div id="passageArea"></div>
       <div class="prompt" id="qPrompt"></div>
       <div id="qBody"></div>
       <div id="qFeedback"></div>
@@ -270,18 +306,17 @@
 // ★ 将来 Cloudflare Workers + D1 に接続する際はここに Worker URL を設定するだけ！
 const API_BASE = "";
 
-const TRACK_LABELS = {
-  all: "全問題",
-  insight_twin: "Insight 類題(B1-20:1200問)",
-  reorder_twin: "整序 類題(120問)",
-  blindspot: "1月盲点21問",
-  supplement: "不足分野追加120問",
-  jan_past: "1月模試 第3問(19-25)",
-  nov_past: "11月模試 第3問(20-25)",
-  grammar_all: "既習全問題(24回分)",
-  insight_4c: "Insight 4択",
-  insight_reorder: "Insight 整序",
-};
+const EXAM_DEFS = [
+  { examId: "repegra_insight_twins",     label: "Insight 類題(1200)",  file: "data/repegra_insight_twins.json",    legacyTrack: "insight_twin" },
+  { examId: "repegra_blindspot_21",      label: "1月盲点21問",         file: "data/repegra_blindspot_21.json",     legacyTrack: "blindspot" },
+  { examId: "repegra_supplement_120",    label: "不足分野追加(120)",   file: "data/repegra_supplement_120.json",   legacyTrack: "supplement" },
+  { examId: "repegra_reorder_twins",     label: "整序 類題(120)",      file: "data/repegra_reorder_twins.json",    legacyTrack: "reorder_twin" },
+  { examId: "shinken_jan_q3_2019_2025",  label: "1月模試 第3問(19-25)",file: "data/shinken_jan_q3_2019_2025.json", legacyTrack: "jan_past" },
+  { examId: "shinken_nov_q3_2020_2025",  label: "11月模試 第3問(20-25)",file:"data/shinken_nov_q3_2020_2025.json", legacyTrack: "nov_past" },
+  { examId: "repegra_solved_24sessions", label: "既習全問題(24回分)",  file: "data/repegra_solved_24sessions.json",legacyTrack: "grammar_all" },
+  { examId: "insight_4c_full",           label: "Insight 4択(1634)",   file: "data/insight_4c_full.json",          legacyTrack: "insight_4c" },
+  { examId: "insight_reorder_full",      label: "Insight 整序(303)",   file: "data/insight_reorder_full.json",     legacyTrack: "insight_reorder" },
+];
 
 const SEASON_LABELS = {
   nov: "高1・11月まで",
@@ -291,10 +326,10 @@ const SEASON_LABELS = {
 
 const STORE_KEY = "english_drill_attempts_v1";
 const PROFILE_KEY = "english_drill_profile_v1";
-const BANK = window.QUESTION_BANK || [];
 
+let ALL_ITEMS = []; // Normalized flat view of new exam JSON questions
 let currentStudent = localStorage.getItem(PROFILE_KEY) || "1-1 #00 ゲスト";
-let currentTrack = "insight_twin";
+let currentExam = "repegra_insight_twins";
 let starFilter = 0;
 let seasonFilter = "";
 let unitFilter = "";
@@ -302,64 +337,166 @@ let queue = [];
 let idx = 0;
 let teacherAuthed = false;
 
-function starStr(n) {
-  const s = Math.max(1, Math.min(3, Number(n) || 2));
-  return "★".repeat(s) + "☆".repeat(3 - s);
-}
-
-function setStarFilter(s) {
-  starFilter = s;
-  [0, 1, 2, 3].forEach(k => document.getElementById(`sf-${k}`).classList.toggle("active", k === s));
-  applyFilters();
-}
-
-function setSeasonFilter(s) {
-  seasonFilter = s || "";
-  applyFilters();
-}
-
-function setUnitFilter(u) {
-  unitFilter = u || "";
-  applyFilters();
-}
-
-function refreshUnitDropdown() {
-  const sel = document.getElementById("unitFilter");
-  if (!sel) return;
-  const base = currentTrack === "all" ? BANK : (currentTrack === "wrong" ? getWrongQuestions() : BANK.filter(q => q.track === currentTrack));
-  const counts = {};
-  base.forEach(q => { counts[q.unit] = (counts[q.unit] || 0) + 1; });
-  const prev = unitFilter;
-  sel.innerHTML = `<option value="">すべての単元 (${base.length})</option>` +
-    Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([u, c]) =>
-      `<option value="${u.replace(/"/g, '&quot;')}">${u} (${c})</option>`
-    ).join("");
-  if (prev && counts[prev]) {
-    sel.value = prev;
-  } else {
-    unitFilter = "";
-    sel.value = "";
+function flattenExamDoc(doc, examLabel) {
+  const out = [];
+  if (doc.examType === "listening" && Array.isArray(doc.parts)) {
+    doc.parts.forEach(part => {
+      (part.questions || []).forEach(q => {
+        out.push({
+          id: `${doc.examId}_${part.id}_${q.qNum}`,
+          examId: doc.examId,
+          examLabel: examLabel || doc.title,
+          examType: "listening",
+          sectionTitle: part.title || `Part ${part.partNum}`,
+          sectionInst: part.instruction || "",
+          audioUrl: part.audioUrl || "",
+          script: q.script || "",
+          scriptJa: q.scriptJa || "",
+          situation: q.situation || "",
+          passage: null,
+          qNum: q.qNum,
+          questionType: "mcq",
+          stem: q.stem || `Question ${q.qNum}: 放送を聞いて最も適切な選択肢を選びなさい。`,
+          isDialogue: true,
+          options: q.options || [],
+          answer: q.answer,
+          answerText: (q.options && q.answer) ? q.options[q.answer - 1] : "",
+          translation: q.scriptJa || "",
+          keyPoint: q.keyPoint || "",
+          explanation: q.explanation || "",
+          optionNotes: q.optionNotes || [],
+          etymology: q.etymology || "",
+          unit: q.unit || part.title || "リスニング",
+          stars: q.stars || 2,
+          season: q.season || "jan",
+          source: q.source || `${doc.year} ${doc.session} No.${q.qNum}`,
+          classRate: q.classRate ?? null,
+          classDetail: q.classDetail ?? null,
+        });
+      });
+    });
+    return out;
   }
+
+  (doc.sections || []).forEach(sec => {
+    if (sec.type === "passage_group" && Array.isArray(sec.passages)) {
+      sec.passages.forEach(p => {
+        (p.questions || []).forEach(q => {
+          out.push(normalizeReadingQ(doc, examLabel, sec, q, p));
+        });
+      });
+    } else {
+      (sec.questions || []).forEach(q => {
+        out.push(normalizeReadingQ(doc, examLabel, sec, q, null));
+      });
+    }
+  });
+  return out;
 }
 
-function applyFilters() {
-  refreshUnitDropdown();
-  let base = currentTrack === "all" ? [...BANK] : (currentTrack === "wrong" ? getWrongQuestions() : BANK.filter(q => q.track === currentTrack));
-  if (starFilter > 0) base = base.filter(q => Number(q.stars) === starFilter);
-  if (seasonFilter) base = base.filter(q => q.season === seasonFilter);
-  if (unitFilter) base = base.filter(q => q.unit === unitFilter);
-  queue = base;
-  idx = 0;
-  document.getElementById("filteredCount").textContent = `表示中：${queue.length}問`;
-  renderAll();
+function normalizeReadingQ(doc, examLabel, sec, q, passage) {
+  return {
+    id: q.id || `${doc.examId}_${sec.id}_${q.qNum}`,
+    examId: doc.examId,
+    examLabel: examLabel || doc.title,
+    examType: "reading",
+    sectionTitle: sec.title || `セクション${sec.number}`,
+    sectionInst: sec.instruction || "",
+    audioUrl: "",
+    script: "",
+    scriptJa: "",
+    situation: "",
+    passage: passage,
+    qNum: q.qNum,
+    questionType: q.questionType || (q.options && q.options.length ? "mcq" : "input"),
+    stem: q.stem || "",
+    isDialogue: !!q.isDialogue,
+    options: q.options || [],
+    answer: q.answer,
+    answerText: q.answerText || ((q.options && q.answer) ? q.options[q.answer - 1] : ""),
+    translation: q.translation || "",
+    keyPoint: q.keyPoint || "",
+    explanation: q.explanation || "",
+    optionNotes: q.optionNotes || [],
+    etymology: q.etymology || "",
+    unit: q.unit || sec.title || "総合",
+    stars: Number(q.stars) || 2,
+    season: q.season || "jan",
+    source: q.source || `${doc.year} ${doc.session} 問${q.qNum}`,
+    classRate: q.classRate ?? null,
+    classDetail: q.classDetail ?? null,
+  };
 }
 
-function getWrongQuestions() {
-  const mine = getMyAttempts();
-  const latest = {};
-  mine.forEach(a => { latest[a.questionId] = a.isCorrect; });
-  const wrongIds = new Set(Object.entries(latest).filter(([, ok]) => !ok).map(([id]) => id));
-  return BANK.filter(q => wrongIds.has(q.id));
+function convertLegacyBank() {
+  const bank = window.QUESTION_BANK || [];
+  const labelMap = Object.fromEntries(EXAM_DEFS.map(d => [d.legacyTrack, d]));
+  return bank.map((q, i) => {
+    const def = labelMap[q.track] || { examId: q.track, label: q.track };
+    const isMcq = q.type === "mcq" && Array.isArray(q.choices) && q.choices.length > 0;
+    const ans1 = isMcq ? Number(q.answerIdx) + 1 : null;
+    const exp = q.explanation || "";
+    const jaM = exp.match(/【(?:和訳|① 完成文)】([^\n]+)/);
+    const kpM = exp.match(/【② 正解の根拠】([^\n]+)/);
+    const stem = (q.prompt || "").replace(/\(　　\)/g, "( )");
+    return {
+      id: q.id || `legacy_${i}`,
+      examId: def.examId,
+      examLabel: def.label,
+      examType: "reading",
+      sectionTitle: `セクション：${q.unit || "総合"}`,
+      sectionInst: isMcq ? "次の( )に入れるのに最も適切なものを1〜4の中から一つ選びなさい。" : "指示に従って英語を入力しなさい。",
+      audioUrl: "",
+      script: "",
+      scriptJa: "",
+      situation: "",
+      passage: null,
+      qNum: i + 1,
+      questionType: isMcq ? "mcq" : "input",
+      stem: stem,
+      isDialogue: (stem.match(/“/g) || []).length >= 2,
+      options: isMcq ? q.choices : [],
+      answer: ans1,
+      answerText: q.answerText || (isMcq ? q.choices[q.answerIdx] : ""),
+      translation: jaM ? jaM[1].trim() : "",
+      keyPoint: kpM ? kpM[1].trim() : `単元：${q.unit || "総合"}`,
+      explanation: exp,
+      optionNotes: isMcq ? q.choices.map((c, j) => `${j + 1}: ${c}${j + 1 === ans1 ? "（正解）" : "（不適）"}`) : [],
+      etymology: "",
+      unit: q.unit || "総合",
+      stars: Number(q.stars) || 2,
+      season: q.season || "jan",
+      source: q.source || "",
+      classRate: q.classRate ?? null,
+      classDetail: q.classDetail ?? null,
+    };
+  });
+}
+
+async function initData() {
+  const modeEl = document.getElementById("dataModeBadge");
+  if (location.protocol.startsWith("http")) {
+    try {
+      const mRes = await fetch("data/manifest.json");
+      if (mRes.ok) {
+        const manifest = await mRes.json();
+        const defById = Object.fromEntries(EXAM_DEFS.map(d => [d.examId, d]));
+        const docs = await Promise.all(
+          manifest.exams.map(e => fetch(e.file).then(r => r.json()).then(doc => ({ doc, label: (defById[e.examId] || {}).label || e.title })))
+        );
+        ALL_ITEMS = docs.flatMap(({ doc, label }) => flattenExamDoc(doc, label));
+        modeEl.textContent = `JSON読込: data/ (${ALL_ITEMS.length}問)`;
+        setExam("repegra_insight_twins");
+        return;
+      }
+    } catch (err) {
+      console.warn("Falling back to questions_data.js:", err);
+    }
+  }
+  // file:// double-click fallback
+  ALL_ITEMS = convertLegacyBank();
+  modeEl.textContent = `ローカル読込: v1.0互換 (${ALL_ITEMS.length}問)`;
+  setExam("repegra_insight_twins");
 }
 
 function loadAttempts() {
@@ -370,7 +507,6 @@ function saveAttempt(rec) {
   const arr = loadAttempts();
   arr.push(rec);
   localStorage.setItem(STORE_KEY, JSON.stringify(arr));
-  // Cloudflare D1 同期フック
   if (API_BASE) {
     fetch(`${API_BASE}/api/attempts`, {
       method: "POST",
@@ -379,9 +515,13 @@ function saveAttempt(rec) {
     }).catch(err => console.warn("D1 sync queued:", err));
   }
 }
-
-function getMyAttempts() {
-  return loadAttempts().filter(a => a.student === currentStudent);
+function getMyAttempts() { return loadAttempts().filter(a => a.student === currentStudent); }
+function starStr(n) {
+  const s = Math.max(1, Math.min(3, Number(n) || 2));
+  return "★".repeat(s) + "☆".repeat(3 - s);
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
 function saveStudentProfile() {
@@ -401,30 +541,60 @@ function switchView(v) {
   if (v === "teacher") renderTeacher();
 }
 
-function setTrack(t) {
-  currentTrack = t;
+function setExam(id) { currentExam = id; applyFilters(); }
+function setStarFilter(s) {
+  starFilter = s;
+  [0, 1, 2, 3].forEach(k => document.getElementById(`sf-${k}`).classList.toggle("active", k === s));
   applyFilters();
 }
+function setSeasonFilter(s) { seasonFilter = s || ""; applyFilters(); }
+function setUnitFilter(u) { unitFilter = u || ""; applyFilters(); }
 
-function startWrongOnly() {
-  const filtered = getWrongQuestions();
-  if (!filtered.length) {
-    alert("間違えた問題はまだありません！");
-    return;
-  }
-  currentTrack = "wrong";
-  queue = filtered;
+function getWrongItems() {
+  const latest = {};
+  getMyAttempts().forEach(a => { latest[a.questionId] = a.isCorrect; });
+  const ids = new Set(Object.entries(latest).filter(([, ok]) => !ok).map(([id]) => id));
+  return ALL_ITEMS.filter(q => ids.has(q.id));
+}
+
+function refreshUnitDropdown() {
+  const sel = document.getElementById("unitFilter");
+  const base = currentExam === "all" ? ALL_ITEMS : (currentExam === "wrong" ? getWrongItems() : ALL_ITEMS.filter(q => q.examId === currentExam));
+  const counts = {};
+  base.forEach(q => { counts[q.unit] = (counts[q.unit] || 0) + 1; });
+  const prev = unitFilter;
+  sel.innerHTML = `<option value="">すべての単元 (${base.length})</option>` +
+    Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([u, c]) => `<option value="${esc(u)}">${esc(u)} (${c})</option>`).join("");
+  if (prev && counts[prev]) sel.value = prev; else { unitFilter = ""; sel.value = ""; }
+}
+
+function applyFilters() {
+  refreshUnitDropdown();
+  let base = currentExam === "all" ? [...ALL_ITEMS] : (currentExam === "wrong" ? getWrongItems() : ALL_ITEMS.filter(q => q.examId === currentExam));
+  if (starFilter > 0) base = base.filter(q => q.stars === starFilter);
+  if (seasonFilter) base = base.filter(q => q.season === seasonFilter);
+  if (unitFilter) base = base.filter(q => q.unit === unitFilter);
+  queue = base;
   idx = 0;
   document.getElementById("filteredCount").textContent = `表示中：${queue.length}問`;
   renderAll();
 }
 
+function startWrongOnly() {
+  const wrong = getWrongItems();
+  if (!wrong.length) { alert("間違えた問題はまだありません！"); return; }
+  currentExam = "wrong";
+  applyFilters();
+}
+
 function renderTracks() {
   const bar = document.getElementById("trackBar");
-  bar.innerHTML = Object.entries(TRACK_LABELS).map(([k, lbl]) => {
-    const cnt = k === "all" ? BANK.length : BANK.filter(q => q.track === k).length;
-    return `<button class="pill ${currentTrack === k ? 'active' : ''}" onclick="setTrack('${k}')">${lbl} (${cnt})</button>`;
-  }).join("");
+  const pills = [{ id: "all", label: `全問題 (${ALL_ITEMS.length})` }];
+  EXAM_DEFS.forEach(d => {
+    const cnt = ALL_ITEMS.filter(q => q.examId === d.examId).length;
+    if (cnt > 0) pills.push({ id: d.examId, label: `${d.label}` });
+  });
+  bar.innerHTML = pills.map(p => `<button class="pill ${currentExam === p.id ? 'active' : ''}" onclick="setExam('${p.id}')">${esc(p.label)}</button>`).join("");
 }
 
 function renderKPIs() {
@@ -433,41 +603,16 @@ function renderKPIs() {
   const ok = mine.filter(a => a.isCorrect).length;
   const rate = total ? Math.round((ok / total) * 100) : 0;
   const uniq = new Set(mine.map(a => a.questionId)).size;
-  const bsMine = mine.filter(a => a.track === "blindspot");
-  const bsOk = new Set(bsMine.filter(a => a.isCorrect).map(a => a.questionId)).size;
+  const bsOk = new Set(mine.filter(a => a.track === "repegra_blindspot_21" && a.isCorrect).map(a => a.questionId)).size;
   document.getElementById("kpiBar").innerHTML = `
     <div class="kpi"><div class="lbl">総解答数</div><div class="val">${total}回</div></div>
     <div class="kpi"><div class="lbl">正答率</div><div class="val">${rate}%</div></div>
-    <div class="kpi"><div class="lbl">演習済問題数</div><div class="val">${uniq} / ${BANK.length}</div></div>
+    <div class="kpi"><div class="lbl">演習済問題数</div><div class="val">${uniq} / ${ALL_ITEMS.length}</div></div>
     <div class="kpi"><div class="lbl">1月盲点21問クリア</div><div class="val" style="color:#047857;">${bsOk} / 21</div></div>
   `;
 }
 
-function renderQuestion() {
-  if (!queue.length) {
-    document.getElementById("qPrompt").textContent = "問題がありません。";
-    document.getElementById("qBody").innerHTML = "";
-    document.getElementById("qFeedback").innerHTML = "";
-    return;
-  }
-  const q = queue[idx];
-  document.getElementById("qTrackTag").textContent = TRACK_LABELS[q.track] || q.track;
-  document.getElementById("qUnitTag").textContent = q.unit;
-  document.getElementById("qStarTag").textContent = starStr(q.stars);
-  document.getElementById("qSeasonTag").textContent = SEASON_LABELS[q.season] || q.season || "";
-
-  // Class real accuracy badge
-  const crEl = document.getElementById("qClassRateTag");
-  if (q.classRate !== null && q.classRate !== undefined) {
-    const cls = q.classRate < 50 ? "low" : (q.classRate < 75 ? "mid" : "");
-    crEl.className = "tag tag-rate " + cls;
-    crEl.textContent = `クラス正答率 ${q.classRate}%${q.classDetail ? ` (${q.classDetail})` : ""}`;
-  } else {
-    crEl.className = "tag tag-rate na";
-    crEl.textContent = "クラス正答率 未集計";
-  }
-
-  // Personal accuracy badge
+function updateMyRateBadge(q) {
   const myQ = getMyAttempts().filter(a => a.questionId === q.id);
   const mrEl = document.getElementById("qMyRateTag");
   if (myQ.length) {
@@ -479,16 +624,69 @@ function renderQuestion() {
     mrEl.className = "tag tag-rate na";
     mrEl.textContent = "あなた 未解答";
   }
+}
+
+function renderQuestion() {
+  if (!queue.length) {
+    document.getElementById("secTitle").textContent = "該当する問題がありません";
+    document.getElementById("secInst").textContent = "フィルタ条件を変更してください。";
+    document.getElementById("qPrompt").textContent = "";
+    document.getElementById("qBody").innerHTML = "";
+    document.getElementById("qFeedback").innerHTML = "";
+    document.getElementById("passageArea").innerHTML = "";
+    document.getElementById("audioArea").innerHTML = "";
+    return;
+  }
+  const q = queue[idx];
+  document.getElementById("secTitle").textContent = q.sectionTitle;
+  document.getElementById("secInst").textContent = q.sectionInst;
+  document.getElementById("qTrackTag").textContent = q.examLabel;
+  document.getElementById("qUnitTag").textContent = q.unit;
+  document.getElementById("qStarTag").textContent = starStr(q.stars);
+  document.getElementById("qSeasonTag").textContent = SEASON_LABELS[q.season] || q.season;
+
+  const crEl = document.getElementById("qClassRateTag");
+  if (q.classRate !== null && q.classRate !== undefined) {
+    const cls = q.classRate < 50 ? "low" : (q.classRate < 75 ? "mid" : "");
+    crEl.className = "tag tag-rate " + cls;
+    crEl.textContent = `クラス正答率 ${q.classRate}%${q.classDetail ? ` (${q.classDetail})` : ""}`;
+  } else {
+    crEl.className = "tag tag-rate na";
+    crEl.textContent = "クラス正答率 未集計";
+  }
+  updateMyRateBadge(q);
 
   document.getElementById("qSource").textContent = q.source;
   document.getElementById("qCounter").textContent = `${idx + 1} / ${queue.length}`;
-  document.getElementById("qPrompt").textContent = q.prompt;
+
+  // Listening audio slot (ready for examType === "listening")
+  document.getElementById("audioArea").innerHTML = q.audioUrl
+    ? `<audio controls src="${esc(q.audioUrl)}"></audio>` + (q.situation ? `<div class="passage-meta">${esc(q.situation)}</div>` : "")
+    : "";
+
+  // Passage group slot (ready for type === "passage_group")
+  if (q.passage) {
+    const pHtml = (q.passage.paragraphs || []).map(p => `<p style="margin:0 0 8px 0;">${esc(p)}</p>`).join("");
+    const jaHtml = (q.passage.paragraphsJa || []).map(p => `<p style="margin:0 0 6px 0;">${esc(p)}</p>`).join("");
+    document.getElementById("passageArea").innerHTML = `
+      <div class="passage-box">
+        <div class="passage-meta"><strong>${esc(q.passage.title || q.passage.label)}</strong>${q.passage.meta ? ` — ${esc(q.passage.meta)}` : ""}</div>
+        ${pHtml}
+        ${jaHtml ? `<details class="script-box"><summary>全文和訳を表示</summary><div style="font-family:'Yu Gothic',sans-serif; font-size:0.86rem; margin-top:6px;">${jaHtml}</div></details>` : ""}
+      </div>`;
+  } else {
+    document.getElementById("passageArea").innerHTML = "";
+  }
+
+  const promptEl = document.getElementById("qPrompt");
+  promptEl.textContent = q.stem;
+  promptEl.classList.toggle("dialogue", !!q.isDialogue);
   document.getElementById("qFeedback").innerHTML = "";
 
   const body = document.getElementById("qBody");
-  if (q.type === "mcq") {
-    body.innerHTML = `<div class="choices">${q.choices.map((c, i) =>
-      `<button class="choice-btn" id="ch-${i}" onclick="answerMCQ(${i})">${i+1}. ${c}</button>`
+  if (q.questionType === "mcq" && q.options.length) {
+    body.innerHTML = `<div class="choices">${q.options.map((c, i) =>
+      `<button class="choice-btn" id="ch-${i}" onclick="answerMCQ(${i + 1})">${i + 1}. ${esc(c)}</button>`
     ).join("")}</div>`;
   } else {
     body.innerHTML = `
@@ -504,52 +702,58 @@ function showFeedback(q, isOk, selected) {
   saveAttempt({
     student: currentStudent,
     questionId: q.id,
-    track: q.track,
+    track: q.examId,
     unit: q.unit,
     selected: selected,
     isCorrect: isOk ? 1 : 0,
     answeredAt: new Date().toISOString(),
   });
   renderKPIs();
-  // Refresh personal rate badge live
-  const myQ = getMyAttempts().filter(a => a.questionId === q.id);
-  const okN = myQ.filter(a => a.isCorrect).length;
-  const pct = Math.round((okN / myQ.length) * 100);
-  const mrEl = document.getElementById("qMyRateTag");
-  if (mrEl) {
-    mrEl.className = "tag tag-rate " + (pct < 50 ? "low" : (pct < 100 ? "mid" : ""));
-    mrEl.textContent = `あなた ${pct}% (${okN}/${myQ.length})`;
-  }
+  updateMyRateBadge(q);
+
+  const notesHtml = (q.optionNotes && q.optionNotes.length)
+    ? `<ul class="opt-notes">${q.optionNotes.map((n, i) => `<li class="${i + 1 === q.answer ? 'opt-ok' : ''}">${esc(n)}</li>`).join("")}</ul>`
+    : "";
+
+  const scriptHtml = q.script
+    ? `<details class="script-box"><summary>放送スクリプト・和訳を表示</summary><div style="white-space:pre-line; font-family:'Times New Roman',serif; margin-top:6px;">${esc(q.script)}</div><div style="white-space:pre-line; margin-top:6px; color:#334155;">${esc(q.scriptJa)}</div></details>`
+    : "";
+
   document.getElementById("qFeedback").innerHTML = `
     <div class="feedback ${isOk ? 'ok' : 'ng'}">
-      <strong>${isOk ? '正解！' : '惜しい！要復習'}</strong>　模範解答：<code>${q.answerText}</code><br>
-      <div style="margin-top:4px;">${q.explanation}</div>
+      <strong>${isOk ? '正解！' : '惜しい！要復習'}</strong>　正解：<code>${esc(q.answer ? `${q.answer}: ${q.answerText}` : q.answerText)}</code>
+      <div class="fb-grid">
+        ${q.translation ? `<div class="fb-row"><span class="fb-label">和訳</span>${esc(q.translation)}</div>` : ""}
+        ${q.keyPoint ? `<div class="fb-row"><span class="fb-label">ポイント</span>${esc(q.keyPoint)}</div>` : ""}
+        ${q.etymology ? `<div class="fb-row"><span class="fb-label">語源</span>${esc(q.etymology)}</div>` : ""}
+        ${q.explanation ? `<div class="fb-row"><span class="fb-label">解説</span>${esc(q.explanation)}</div>` : ""}
+        ${notesHtml ? `<div class="fb-row"><span class="fb-label">選択肢メモ</span>${notesHtml}</div>` : ""}
+      </div>
+      ${scriptHtml}
     </div>`;
 }
 
-function answerMCQ(i) {
+function answerMCQ(choice1Based) {
   const q = queue[idx];
-  const isOk = (i === q.answerIdx);
-  q.choices.forEach((_, j) => {
+  const isOk = (choice1Based === q.answer);
+  q.options.forEach((_, j) => {
     const b = document.getElementById(`ch-${j}`);
     b.disabled = true;
-    if (j === q.answerIdx) b.classList.add("correct");
-    else if (j === i && !isOk) b.classList.add("wrong");
+    if (j + 1 === q.answer) b.classList.add("correct");
+    else if (j + 1 === choice1Based && !isOk) b.classList.add("wrong");
   });
-  showFeedback(q, isOk, q.choices[i]);
+  showFeedback(q, isOk, q.options[choice1Based - 1]);
 }
 
 function norm(s) {
   return (s || "").toLowerCase().replace(/[.,!?’'"()]/g, "").replace(/\s+/g, " ").trim();
 }
-
 function answerInput(reveal = false) {
   const q = queue[idx];
   const val = reveal ? "" : document.getElementById("ansInput").value.trim();
   const isOk = !reveal && norm(val) === norm(q.answerText);
   showFeedback(q, isOk, val || "(解答表示)");
 }
-
 function moveQ(delta) {
   if (!queue.length) return;
   idx = (idx + delta + queue.length) % queue.length;
@@ -564,26 +768,22 @@ function renderHistory() {
     byUnit[a.unit].total++;
     byUnit[a.unit].ok += a.isCorrect;
   });
-  const rows = Object.entries(byUnit).sort((a, b) => (a[1].ok/a[1].total) - (b[1].ok/b[1].total))
-    .map(([u, s]) => `<tr><td>${u}</td><td class="num">${s.total}回</td><td class="num">${s.ok}回</td><td class="num">${Math.round(s.ok/s.total*100)}%</td></tr>`).join("");
+  const rows = Object.entries(byUnit).sort((a, b) => (a[1].ok / a[1].total) - (b[1].ok / b[1].total))
+    .map(([u, s]) => `<tr><td>${esc(u)}</td><td class="num">${s.total}回</td><td class="num">${s.ok}回</td><td class="num">${Math.round(s.ok / s.total * 100)}%</td></tr>`).join("");
   document.getElementById("unitStatsTable").innerHTML = rows
     ? `<table><thead><tr><th>単元</th><th>解答数</th><th>正解数</th><th>正答率（低い順）</th></tr></thead><tbody>${rows}</tbody></table>`
     : `<p style="color:#64748b; font-size:0.86rem;">まだ解答履歴がありません。</p>`;
 }
 
 function loginTeacher() {
-  const pw = document.getElementById("teacherPass").value;
-  if (pw === "teacher") {
+  if (document.getElementById("teacherPass").value === "teacher") {
     teacherAuthed = true;
     renderTeacher();
   } else {
     alert("デモパスコードは teacher です。");
   }
 }
-function logoutTeacher() {
-  teacherAuthed = false;
-  renderTeacher();
-}
+function logoutTeacher() { teacherAuthed = false; renderTeacher(); }
 
 function renderTeacher() {
   document.getElementById("teacherGate").classList.toggle("hidden", teacherAuthed);
@@ -594,30 +794,21 @@ function renderTeacher() {
   all.forEach(a => {
     if (!byStu[a.student]) byStu[a.student] = { total: 0, ok: 0, last: a.answeredAt, bs: new Set(), unitNg: {} };
     const s = byStu[a.student];
-    s.total++;
-    s.ok += a.isCorrect;
+    s.total++; s.ok += a.isCorrect;
     if (a.answeredAt > s.last) s.last = a.answeredAt;
-    if (a.track === "blindspot" && a.isCorrect) s.bs.add(a.questionId);
+    if (a.track === "repegra_blindspot_21" && a.isCorrect) s.bs.add(a.questionId);
     if (!a.isCorrect) s.unitNg[a.unit] = (s.unitNg[a.unit] || 0) + 1;
   });
   const rows = Object.entries(byStu).sort((a, b) => b[1].total - a[1].total).map(([name, s]) => {
     const worst = Object.entries(s.unitNg).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([u, c]) => `${u}(${c})`).join(", ") || "—";
-    return `<tr>
-      <td><strong>${name}</strong></td>
-      <td class="num">${s.total}回</td>
-      <td class="num">${Math.round(s.ok/s.total*100)}%</td>
-      <td class="ctr">${s.bs.size} / 21</td>
-      <td>${worst}</td>
-      <td class="ctr">${(s.last || "").slice(0, 16).replace("T", " ")}</td>
-    </tr>`;
+    return `<tr><td><strong>${esc(name)}</strong></td><td class="num">${s.total}回</td><td class="num">${Math.round(s.ok / s.total * 100)}%</td><td class="ctr">${s.bs.size} / 21</td><td>${esc(worst)}</td><td class="ctr">${esc((s.last || "").slice(0, 16).replace("T", " "))}</td></tr>`;
   }).join("");
   document.getElementById("teacherSummaryTable").innerHTML = rows
     ? `<table><thead><tr><th>生徒名</th><th>総解答</th><th>正答率</th><th>盲点21問</th><th>ミス上位単元</th><th>最終学習</th></tr></thead><tbody>${rows}</tbody></table>`
     : `<p style="color:#64748b; font-size:0.86rem;">まだ解答データがありません。生徒用タブで数問解くとここに即時反映されます。</p>`;
 
-  // Worst 20 questions combining real classRate + local attempts
   const qMap = {};
-  BANK.forEach(q => {
+  ALL_ITEMS.forEach(q => {
     if (q.classRate !== null && q.classRate !== undefined) {
       qMap[q.id] = { q, rate: q.classRate, detail: `実データ ${q.classDetail || ""}` };
     }
@@ -625,24 +816,14 @@ function renderTeacher() {
   const localByQ = {};
   all.forEach(a => {
     if (!localByQ[a.questionId]) localByQ[a.questionId] = { t: 0, ok: 0 };
-    localByQ[a.questionId].t++;
-    localByQ[a.questionId].ok += a.isCorrect;
+    localByQ[a.questionId].t++; localByQ[a.questionId].ok += a.isCorrect;
   });
   Object.entries(localByQ).forEach(([qid, s]) => {
-    const q = BANK.find(x => x.id === qid);
-    if (q && !qMap[qid]) {
-      qMap[qid] = { q, rate: Math.round((s.ok / s.t) * 1000) / 10, detail: `アプリ ${s.ok}/${s.t}` };
-    }
+    const q = ALL_ITEMS.find(x => x.id === qid);
+    if (q && !qMap[qid]) qMap[qid] = { q, rate: Math.round((s.ok / s.t) * 1000) / 10, detail: `アプリ ${s.ok}/${s.t}` };
   });
   const worstRows = Object.values(qMap).sort((a, b) => a.rate - b.rate).slice(0, 20).map(item => `
-    <tr>
-      <td class="ctr">${starStr(item.q.stars)}</td>
-      <td>${item.q.source}</td>
-      <td>${item.q.unit}</td>
-      <td style="font-family:'Times New Roman',serif;">${item.q.prompt.slice(0, 72)}</td>
-      <td class="num" style="font-weight:700; color:${item.rate < 50 ? '#b91c1c' : '#0f172a'};">${item.rate}%</td>
-      <td class="ctr">${item.detail}</td>
-    </tr>`).join("");
+    <tr><td class="ctr">${starStr(item.q.stars)}</td><td>${esc(item.q.source)}</td><td>${esc(item.q.unit)}</td><td style="font-family:'Times New Roman',serif;">${esc(item.q.stem.slice(0, 72))}</td><td class="num" style="font-weight:700; color:${item.rate < 50 ? '#b91c1c' : '#0f172a'};">${item.rate}%</td><td class="ctr">${esc(item.detail)}</td></tr>`).join("");
   document.getElementById("teacherWorstTable").innerHTML = worstRows
     ? `<table><thead><tr><th>難易度</th><th>出典</th><th>単元</th><th>問題文</th><th>正答率</th><th>集計元</th></tr></thead><tbody>${worstRows}</tbody></table>`
     : `<p style="color:#64748b; font-size:0.86rem;">集計データなし</p>`;
@@ -651,22 +832,18 @@ function renderTeacher() {
 function exportCSV(scope) {
   const arr = scope === "all" ? loadAttempts() : getMyAttempts();
   const header = "student,questionId,track,unit,isCorrect,selected,answeredAt\n";
-  const body = arr.map(a => [a.student, a.questionId, a.track, a.unit, a.isCorrect, `"${(a.selected||"").replace(/"/g,'""')}"`, a.answeredAt].join(",")).join("\n");
+  const body = arr.map(a => [a.student, a.questionId, a.track, a.unit, a.isCorrect, `"${(a.selected || "").replace(/"/g, '""')}"`, a.answeredAt].join(",")).join("\n");
   const blob = new Blob(["\uFEFF" + header + body], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
-  a.download = scope === "all" ? "english_drill_all_students.csv" : "english_drill_my_history.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  a.href = url; a.download = scope === "all" ? "repegra_all_students.csv" : "repegra_my_history.csv";
+  a.click(); URL.revokeObjectURL(url);
 }
 
 function resetCurrentStudent() {
   if (!confirm(`「${currentStudent}」の履歴をリセットしますか？`)) return;
-  const keep = loadAttempts().filter(a => a.student !== currentStudent);
-  localStorage.setItem(STORE_KEY, JSON.stringify(keep));
-  renderAll();
-  renderHistory();
+  localStorage.setItem(STORE_KEY, JSON.stringify(loadAttempts().filter(a => a.student !== currentStudent)));
+  renderAll(); renderHistory();
 }
 
 function renderAll() {
@@ -677,7 +854,7 @@ function renderAll() {
   renderQuestion();
 }
 
-setTrack("blindspot");
+initData();
 </script>
 </body>
 </html>

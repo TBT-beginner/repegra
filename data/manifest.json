@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0",
+  "app": "repegra",
+  "generatedAt": "2026-12-24",
+  "totalQuestions": 4001,
+  "exams": [
+    {
+      "examId": "repegra_blindspot_21",
+      "file": "data/repegra_blindspot_21.json",
+      "title": "1月進研模試 盲点つぶしスペシャル回（21問）",
+      "year": "2026年度",
+      "session": "盲点21",
+      "totalQuestions": 21,
+      "sectionsCount": 17,
+      "sizeKB": 28.8
+    },
+    {
+      "examId": "repegra_supplement_120",
+      "file": "data/repegra_supplement_120.json",
+      "title": "不足分野・複合ミックス追加問題（120問）",
+      "year": "2026年度",
+      "session": "補強120",
+      "totalQuestions": 120,
+      "sectionsCount": 32,
+      "sizeKB": 140.8
+    },
+    {
+      "examId": "repegra_insight_twins",
+      "file": "data/repegra_insight_twins.json",
+      "title": "Insight 最重要300項目 類題（1,200問）",
+      "year": "2026年度",
+      "session": "類題1200",
+      "totalQuestions": 1200,
+      "sectionsCount": 18,
+      "sizeKB": 1312.3
+    },
+    {
+      "examId": "repegra_reorder_twins",
+      "file": "data/repegra_reorder_twins.json",
+      "title": "語順整序 類題（120問）",
+      "year": "2026年度",
+      "session": "整序類題120",
+      "totalQuestions": 120,
+      "sectionsCount": 16,
+      "sizeKB": 69.9
+    },
+    {
+      "examId": "shinken_jan_q3_2019_2025",
+      "file": "data/shinken_jan_q3_2019_2025.json",
+      "title": "進研模試 高1・1月 第3問（2019〜2025年度）",
+      "year": "2019-2025",
+      "session": "1月過去問",
+      "totalQuestions": 62,
+      "sectionsCount": 58,
+      "sizeKB": 78.8
+    },
+    {
+      "examId": "shinken_nov_q3_2020_2025",
+      "file": "data/shinken_nov_q3_2020_2025.json",
+      "title": "進研模試 高1・11月 第3問（2020〜2025年度）",
+      "year": "2020-2025",
+      "session": "11月過去問",
+      "totalQuestions": 50,
+      "sectionsCount": 26,
+      "sizeKB": 56.7
+    },
+    {
+      "examId": "repegra_solved_24sessions",
+      "file": "data/repegra_solved_24sessions.json",
+      "title": "基礎力定着演習 全24回（重複整理済 491問）",
+      "year": "2026年度",
+      "session": "既習24回",
+      "totalQuestions": 491,
+      "sectionsCount": 18,
+      "sizeKB": 373.0
+    },
+    {
+      "examId": "insight_4c_full",
+      "file": "data/insight_4c_full.json",
+      "title": "Insight 4択問題 全収録（1,634問）",
+      "year": "Insight",
+      "session": "4択全問",
+      "totalQuestions": 1634,
+      "sectionsCount": 28,
+      "sizeKB": 1899.6
+    },
+    {
+      "examId": "insight_reorder_full",
+      "file": "data/insight_reorder_full.json",
+      "title": "Insight 整序問題 全収録（303問）",
+      "year": "Insight",
+      "session": "整序全問",
+      "totalQuestions": 303,
+      "sectionsCount": 34,
+      "sizeKB": 214.3
+    }
+  ]
+}

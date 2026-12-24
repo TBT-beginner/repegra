@@ -1,0 +1,35 @@
+{
+  "examId": "listening_high1_2025_jan",
+  "examType": "listening",
+  "gradeId": "high1",
+  "gradeName": "高1",
+  "gradeOrder": 1,
+  "year": "2025年度",
+  "session": "1月",
+  "title": "2025年度 高1・1月 進研模試 リスニング（テンプレート）",
+  "parts": [
+    {
+      "id": "part1",
+      "partNum": 1,
+      "title": "Part 1（No.1〜No.5）",
+      "instruction": "二人の人物による会話を聞いて、質問の答えとして最も適当なものを1〜4から一つ選びなさい。音声は一度だけ読まれます。",
+      "audioUrl": "/media/au7k9m2p4x/high1_2025_jan_part1.mp3",
+      "questions": [
+        {
+          "qNum": 1,
+          "options": [
+            "選択肢1",
+            "選択肢2",
+            "選択肢3",
+            "選択肢4"
+          ],
+          "answer": 1,
+          "script": "Woman: ...\nMan: ...\nQuestion: ...",
+          "scriptJa": "女性：...\n男性：...\n質問：...",
+          "keyPoint": "正解の決め手となるキーフレーズ",
+          "explanation": "放送内容のどの部分から正解が導けるか、ひっかけ選択肢の解説を含めて記述。"
+        }
+      ]
+    }
+  ]
+}

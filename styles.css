@@ -779,13 +779,15 @@ body {
 .progress-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 200px;
+  gap: 8px;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .progress-bar {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 100px;
   height: 10px;
   background: var(--pink-bg);
   border: 1px solid var(--pink-soft);

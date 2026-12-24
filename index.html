@@ -1,860 +1,302 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>repegra｜英語 演習アプリ（新JSONフォーマット対応）</title>
-<style>
-  :root {
-    --bg: #f1f5f9;
-    --surface: #ffffff;
-    --ink: #0f172a;
-    --muted: #475569;
-    --accent: #1e3a8a;
-    --accent-2: #2563eb;
-    --ok: #047857;
-    --ok-bg: #ecfdf5;
-    --ng: #b91c1c;
-    --ng-bg: #fef2f2;
-    --border: #cbd5e1;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: "Yu Gothic", "Meiryo", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
-    background: var(--bg);
-    color: var(--ink);
-    line-height: 1.5;
-  }
-  header {
-    background: #0f172a;
-    color: #fff;
-    padding: 12px 18px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; }
-  header .sub { font-size: 0.78rem; color: #cbd5e1; }
-  .nav-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .btn {
-    border: 1px solid var(--border);
-    background: #fff;
-    color: var(--ink);
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all .12s;
-  }
-  .btn:hover { background: #e2e8f0; }
-  .btn-primary { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-  .btn-primary:hover { background: var(--accent); }
-  .btn-nav { background: #1e293b; color: #fff; border-color: #334155; }
-  .btn-nav.active { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
-  .wrap { max-width: 1000px; margin: 16px auto; padding: 0 14px 40px; }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 14px;
-    box-shadow: 0 1px 2px rgba(15,23,42,.04);
-  }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
-  .kpi {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--accent-2);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-  .kpi .lbl { font-size: 0.76rem; color: var(--muted); font-weight: 700; }
-  .kpi .val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
-  .track-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .pill {
-    padding: 5px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: #fff;
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 0.8rem; }
-  .section-banner {
-    background: #eff6ff;
-    border-left: 4px solid var(--accent);
-    padding: 8px 12px;
-    border-radius: 4px;
-    margin-bottom: 10px;
-  }
-  .section-banner .sec-title { font-weight: 800; font-size: 0.92rem; color: var(--accent); }
-  .section-banner .sec-inst { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-  .q-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
-  .tag { display: inline-block; background: #eff6ff; color: var(--accent); border: 1px solid #bfdbfe; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 0.74rem; }
-  .tag-star { background: #fefce8; color: #854d0e; border-color: #fde047; letter-spacing: 1px; }
-  .tag-season { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
-  .tag-rate { background: #f0fdf4; color: #047857; border-color: #86efac; }
-  .tag-rate.low { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
-  .tag-rate.mid { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
-  .tag-rate.na { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
-  .passage-box {
-    background: #fafafa;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 12px;
-    font-family: "Times New Roman", Georgia, serif;
-    font-size: 0.98rem;
-    line-height: 1.65;
-  }
-  .passage-meta { font-family: "Yu Gothic", "Meiryo", sans-serif; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
-  .prompt {
-    font-family: "Times New Roman", Georgia, serif;
-    font-size: 1.14rem;
-    white-space: pre-line;
-    padding: 12px 14px;
-    background: #f8fafc;
-    border-left: 4px solid var(--accent);
-    border-radius: 4px;
-    margin-bottom: 12px;
-  }
-  .prompt.dialogue { border-left-color: #0284c7; background: #f0f9ff; }
-  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
-  .choice-btn {
-    text-align: left;
-    padding: 10px 12px;
-    border: 1.5px solid var(--border);
-    border-radius: 8px;
-    background: #fff;
-    font-size: 0.96rem;
-    font-family: "Times New Roman", Georgia, serif;
-    cursor: pointer;
-  }
-  .choice-btn:hover:not(:disabled) { border-color: var(--accent-2); background: #eff6ff; }
-  .choice-btn.correct { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); font-weight: 700; }
-  .choice-btn.wrong { border-color: var(--ng); background: var(--ng-bg); color: var(--ng); }
-  .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .input-row input {
-    flex: 1; min-width: 220px; padding: 9px 11px;
-    border: 1.5px solid var(--border); border-radius: 6px; font-size: 0.95rem;
-  }
-  .feedback {
-    margin-top: 12px;
-    padding: 12px 14px;
-    border-radius: 8px;
-    font-size: 0.87rem;
-  }
-  .feedback.ok { background: var(--ok-bg); border: 1px solid #6ee7b7; }
-  .feedback.ng { background: var(--ng-bg); border: 1px solid #fca5a5; }
-  .fb-grid { display: grid; gap: 6px; margin-top: 8px; }
-  .fb-row {
-    background: rgba(255,255,255,0.75);
-    border: 1px solid rgba(15,23,42,0.08);
-    border-radius: 6px;
-    padding: 6px 10px;
-    white-space: pre-line;
-  }
-  .fb-label { font-weight: 800; color: var(--accent); font-size: 0.78rem; margin-right: 6px; }
-  .opt-notes { margin: 4px 0 0 0; padding-left: 18px; font-size: 0.82rem; }
-  .opt-notes li.opt-ok { color: var(--ok); font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
-  th { background: #eff6ff; color: var(--accent); text-align: center; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .ctr { text-align: center; }
-  .hidden { display: none !important; }
-  .sync-badge { font-size: 0.72rem; background: #334155; color: #e2e8f0; padding: 3px 8px; border-radius: 999px; }
-  details.script-box { margin-top: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
-  details.script-box summary { cursor: pointer; font-weight: 700; font-size: 0.84rem; color: var(--accent); }
-  audio { width: 100%; margin: 8px 0; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>repegra｜英語問題演習</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPMincho:wght@400;700&family=Jost:wght@400;500;700&family=Roboto+Slab:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header>
-  <div>
-    <h1>repegra｜英語 演習アプリ</h1>
-    <div class="sub" id="userLabel">新JSONスキーマ対応（<code>data/*.json</code> 読込・オフライン自動フォールバック）</div>
-  </div>
-  <div class="nav-btns">
-    <span class="sync-badge" id="dataModeBadge">Schema: v1.0</span>
-    <span class="sync-badge" id="syncBadge">Storage: localStorage</span>
-    <button class="btn btn-nav active" id="tabStudent" onclick="switchView('student')">生徒用：演習</button>
-    <button class="btn btn-nav" id="tabHistory" onclick="switchView('history')">学習履歴</button>
-    <button class="btn btn-nav" id="tabTeacher" onclick="switchView('teacher')">教員用ダッシュボード</button>
-  </div>
-</header>
+  <div class="top-stripe" aria-hidden="true"></div>
 
-<div class="wrap">
-  <!-- STUDENT VIEW -->
-  <section id="viewStudent">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+  <!-- 共通ヘッダー（ログイン後に表示） -->
+  <header id="appHeader" class="site-header no-print" hidden>
+    <div class="header-inner">
+      <div id="brandHomeBtn" class="brand" role="button" tabindex="0" title="トップへ戻る">
+        <div id="brandBadge" class="brand-badge">英</div>
         <div>
-          <strong>生徒名（ローカル識別）：</strong>
-          <input id="studentNameInput" type="text" placeholder="例：1-1 #01 山田" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
-          <button class="btn" onclick="saveStudentProfile()">切替</button>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn" onclick="startWrongOnly()">間違えた問題だけリベンジ</button>
+          <div id="brandTitle" class="brand-title">repegra｜英語問題演習</div>
+          <span class="brand-sub">2-COLOR TEXTBOOK DRILL</span>
         </div>
       </div>
-      <div class="track-bar" id="trackBar"></div>
-      <div class="filter-row">
-        <strong>難易度：</strong>
-        <button class="pill active" id="sf-0" onclick="setStarFilter(0)">すべて</button>
-        <button class="pill" id="sf-1" onclick="setStarFilter(1)">★☆☆ 基礎</button>
-        <button class="pill" id="sf-2" onclick="setStarFilter(2)">★★☆ 標準</button>
-        <button class="pill" id="sf-3" onclick="setStarFilter(3)">★★★ 応用</button>
-        <strong style="margin-left:8px;">時期：</strong>
-        <select id="seasonFilter" onchange="setSeasonFilter(this.value)" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem;">
-          <option value="">すべての時期</option>
-          <option value="nov">高1・11月模試まで</option>
-          <option value="jan">高1・冬〜1月模試</option>
-          <option value="adv">高2・記述/共テ準備</option>
-        </select>
-        <strong style="margin-left:8px;">単元：</strong>
-        <select id="unitFilter" onchange="setUnitFilter(this.value)" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; max-width:210px;">
-          <option value="">すべての単元</option>
-        </select>
-        <span style="margin-left:auto; color:#475569; font-weight:700;" id="filteredCount"></span>
-      </div>
-      <div class="grid-4" id="kpiBar"></div>
-    </div>
-
-    <div class="card" id="quizCard">
-      <div class="section-banner" id="secBanner">
-        <div class="sec-title" id="secTitle">読み込み中…</div>
-        <div class="sec-inst" id="secInst"></div>
-      </div>
-      <div class="q-meta">
-        <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-          <span class="tag" id="qTrackTag"></span>
-          <span class="tag" id="qUnitTag" style="background:#f8fafc; color:#334155; border-color:#cbd5e1;"></span>
-          <span class="tag tag-star" id="qStarTag"></span>
-          <span class="tag tag-season" id="qSeasonTag"></span>
-          <span class="tag tag-rate na" id="qClassRateTag"></span>
-          <span class="tag tag-rate na" id="qMyRateTag"></span>
-          <span id="qSource" style="margin-left:4px;"></span>
-        </div>
-        <div id="qCounter" style="font-weight:700;"></div>
-      </div>
-      <div id="audioArea"></div>
-      <div id="passageArea"></div>
-      <div class="prompt" id="qPrompt"></div>
-      <div id="qBody"></div>
-      <div id="qFeedback"></div>
-      <div style="display:flex; justify-content:space-between; margin-top:12px;">
-        <button class="btn" onclick="moveQ(-1)">← 前へ</button>
-        <button class="btn btn-primary" onclick="moveQ(1)">次の問題へ →</button>
+      <div class="header-actions">
+        <button id="btnBackTop" class="btn btn-sm" hidden>← 級選択へ戻る</button>
+        <button id="btnAdminDash" class="btn btn-sm btn-soft" hidden>利用状況（管理）</button>
+        <button id="btnTeacherMode" class="btn btn-sm" hidden>先生モード: 全開放</button>
+        <span id="headerUserEmail" class="user-email-pill"></span>
+        <button id="btnHistory" class="btn btn-sm">演習履歴</button>
+        <button id="btnPrint" class="btn btn-sm">印刷</button>
+        <button id="btnLogout" class="btn btn-sm btn-ghost">ログアウト</button>
       </div>
     </div>
-  </section>
+  </header>
 
-  <!-- HISTORY VIEW -->
-  <section id="viewHistory" class="hidden">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h2 style="margin:0; font-size:1.05rem;">自分の学習履歴・単元別正答率</h2>
+  <main class="main-wrap">
+    <!-- 1. ログイン画面（Auth Gate） -->
+    <section id="viewAuth" class="auth-screen">
+      <div class="auth-card">
+        <div class="auth-logo">
+          <div class="brand-badge">英</div>
+          <h1 class="auth-title">repegra｜英語問題演習</h1>
+        </div>
+        <p class="auth-lead">
+          2色刷りの参考書のようにすっきり読める、ブラウザ完結型のオンライン英語演習アプリです。
+          解答履歴は自動保存され、いつでも途中から再開できます。
+        </p>
+
+        <div class="auth-buttons">
+          <button id="btnGoogleLogin" class="btn btn-pink google-btn">
+            Google アカウントでログイン
+          </button>
+          <div id="localAuthRow" class="ctrl-group" style="justify-content:center; margin-top:4px;" hidden>
+            <button id="btnDemoStudent" class="btn btn-sm">生徒デモで始める</button>
+            <button id="btnDemoAdmin" class="btn btn-sm btn-soft">教員（管理者）デモで入る</button>
+          </div>
+        </div>
+        <p id="authModeNote" class="auth-note">認証設定を確認中…</p>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-num">01</div>
+            <h3>キーボードで高速演習</h3>
+            <p>1〜4キーで解答して次の問題へ自動移動。↑↓キーで前後を自由に確認できます。</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-num">02</div>
+            <h3>自動保存＆途中再開</h3>
+            <p>1問ごとに解答を保存。前回閉じた場所から、そのまま演習を再開できます。</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-num">03</div>
+            <h3>音声読上げ＆語源解説</h3>
+            <p>解答後に完全な英文を音声再生。解説内の英単語はドラッグ選択で Weblio 検索が可能です。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. トップ（レベル／単元選択画面） -->
+    <section id="viewTop" class="top-panel" hidden>
+      <h2 class="top-heading">演習するコースを選んでください</h2>
+      <p id="topStatsText" class="top-sub">収録問題を読み込み中…</p>
+
+      <div class="mode-toggle-box" role="group" aria-label="解説の表示方法">
+        <span class="mode-toggle-label">解説の表示方法</span>
+        <button id="topModeImmediate" class="mode-seg is-active" data-mode="immediate">
+          1問ごとに即座に解説を見る
+        </button>
+        <button id="topModeBatch" class="mode-seg" data-mode="batch">
+          全問解いてからまとめて見る
+        </button>
+      </div>
+
+      <!-- 4列 × 2行 正方形ピンクタイル（約96×96px） -->
+      <div id="levelGrid" class="level-grid" aria-label="コース一覧"></div>
+
+      <!-- 下部：外部リンク集 -->
+      <div class="ext-links-section">
+        <h2>学習サポート・外部リンク</h2>
+        <div id="extLinksGrid" class="ext-grid"></div>
+      </div>
+    </section>
+
+    <!-- 3. 演習画面（Practice View） -->
+    <section id="viewPractice" hidden>
+      <!-- コントロールパネル -->
+      <div class="control-panel no-print">
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <div class="pill-group" role="group" aria-label="技能切替">
+              <button id="skillReading" class="pill-btn is-active" data-skill="reading">リーディング</button>
+              <button id="skillListening" class="pill-btn" data-skill="listening">リスニング</button>
+            </div>
+            <select id="examSelect" class="ctrl-select" aria-label="回次選択"></select>
+            <select id="sectionFilter" class="ctrl-select" aria-label="大問フィルタ"></select>
+          </div>
+          <div class="ctrl-group">
+            <div class="pill-group" role="group" aria-label="解説モード切替">
+              <button class="pill-btn is-active" data-pmode="immediate">即座に解説</button>
+              <button class="pill-btn" data-pmode="batch">まとめて解説</button>
+              <button class="pill-btn" data-pmode="review">要復習のみ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="progress-wrap">
+            <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+            <span id="progressText" class="progress-text">0 / 0</span>
+          </div>
+          <div class="ctrl-group">
+            <div class="timer-box">
+              <span id="timerVal" class="timer-val">00:00</span>
+              <button id="btnTimerToggle" class="btn btn-sm">開始</button>
+              <button id="btnTimerReset" class="btn btn-sm btn-ghost">リセット</button>
+            </div>
+            <button id="btnGrade" class="btn btn-pink">採点する</button>
+            <button id="btnClear" class="btn btn-ghost">解答クリア</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ステージ（回次）アンロックバー -->
+      <div id="stageBar" class="stage-bar no-print">
+        <div id="stagePills" class="stage-pills"></div>
+        <span id="teacherStatusBadge" class="teacher-badge" hidden>先生モード: 全開放</span>
+      </div>
+
+      <!-- 設問ジャンプバー -->
+      <div id="jumpBar" class="jump-bar no-print" aria-label="設問ジャンプ"></div>
+
+      <!-- スコアバナー（採点後表示） -->
+      <div id="scoreBanner" class="score-banner" hidden>
+        <div class="score-main">
+          <span class="score-num" id="scoreNum">0 / 0</span>
+          <span class="score-pct" id="scorePct">(0%)</span>
+          <span id="scorePassBadge" class="result-pill ok" hidden>★合格</span>
+        </div>
+        <div id="scoreDetail" style="font-size:13px; color:var(--muted);"></div>
+      </div>
+
+      <p class="kb-hint no-print">
+        操作ヒント：<kbd>1</kbd>〜<kbd>4</kbd>（テンキー可）で解答＆次問へ自動移動 ／ <kbd>↑</kbd><kbd>↓</kbd> で前後移動 ／ 解説内の英単語をドラッグ選択すると Weblio 検索が開きます。
+      </p>
+
+      <!-- 問題描画コンテナ -->
+      <div id="practiceContent"></div>
+    </section>
+
+    <!-- 4. 管理者ダッシュボード（管理者のみ） -->
+    <section id="viewAdmin" hidden>
+      <div class="admin-head">
         <div>
-          <button class="btn" onclick="exportCSV('me')">CSV出力</button>
-          <button class="btn" style="color:#b91c1c;" onclick="resetCurrentStudent()">履歴リセット</button>
+          <h1>利用状況（管理ダッシュボード）</h1>
+          <div style="font-size:12.5px; color:var(--muted);" id="adminDataSourceNote"></div>
+        </div>
+        <div class="ctrl-group no-print">
+          <button id="btnOpenAdminsModal" class="btn btn-soft">管理者の追加任命</button>
+          <button id="btnExportCsv" class="btn btn-pink">CSV ダウンロード（BOM付）</button>
         </div>
       </div>
-      <div id="unitStatsTable" style="margin-top:10px;"></div>
-    </div>
-  </section>
 
-  <!-- TEACHER VIEW -->
-  <section id="viewTeacher" class="hidden">
-    <div class="card" id="teacherGate">
-      <h2 style="margin:0 0 8px 0; font-size:1.05rem;">教員用アカウント ログイン（デモ）</h2>
-      <p style="font-size:0.84rem; color:#475569; margin:0 0 10px 0;">
-        ※本番（Cloudflare Workers + D1）接続時はサーバー側で認証を行います。ローカル確認用デモコード：<code>teacher</code>
-      </p>
-      <div class="input-row" style="max-width:420px;">
-        <input type="password" id="teacherPass" placeholder="教員パスコード（デモ: teacher）">
-        <button class="btn btn-primary" onclick="loginTeacher()">ログイン</button>
-      </div>
-    </div>
-    <div class="card hidden" id="teacherPanel">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <h2 style="margin:0; font-size:1.05rem;">クラス全体の取組状況（教員ダッシュボード）</h2>
-        <div style="display:flex; gap:6px;">
-          <button class="btn" onclick="exportCSV('all')">全員CSV出力</button>
-          <button class="btn" onclick="logoutTeacher()">ログアウト</button>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">登録人数</div>
+          <div id="kpiUsers" class="kpi-value">0</div>
+          <div class="kpi-sub">累計アクティブユーザー</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">直近7日アクティブ</div>
+          <div id="kpiActive7" class="kpi-value">0</div>
+          <div class="kpi-sub">過去7日以内に演習した人数</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">総演習回数＆平均正答率</div>
+          <div id="kpiAttempts" class="kpi-value">0</div>
+          <div id="kpiAvgRate" class="kpi-sub">平均正答率: --%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">累計学習時間</div>
+          <div id="kpiTime" class="kpi-value">0分</div>
+          <div class="kpi-sub">全ユーザーの合計演習時間</div>
         </div>
       </div>
-      <p style="font-size:0.8rem; color:#475569; margin:0 0 10px 0;">
-        ローカル保存された全生徒の解答データ＋Cloudflare D1 <code>v_student_progress</code> と同じ形式で集計しています。
-      </p>
-      <div id="teacherSummaryTable"></div>
-      <h3 style="margin:16px 0 6px 0; font-size:0.95rem;">問題別 正答率ワースト20（クラス実データ集計済＋ローカル解答）</h3>
-      <div id="teacherWorstTable"></div>
-    </div>
-  </section>
-</div>
 
-<script src="questions_data.js"></script>
-<script>
-// ★ 将来 Cloudflare Workers + D1 に接続する際はここに Worker URL を設定するだけ！
-const API_BASE = "";
-
-const EXAM_DEFS = [
-  { examId: "repegra_insight_twins",     label: "Insight 類題(1200)",  file: "data/repegra_insight_twins.json",    legacyTrack: "insight_twin" },
-  { examId: "repegra_blindspot_21",      label: "1月盲点21問",         file: "data/repegra_blindspot_21.json",     legacyTrack: "blindspot" },
-  { examId: "repegra_supplement_120",    label: "不足分野追加(120)",   file: "data/repegra_supplement_120.json",   legacyTrack: "supplement" },
-  { examId: "repegra_reorder_twins",     label: "整序 類題(120)",      file: "data/repegra_reorder_twins.json",    legacyTrack: "reorder_twin" },
-  { examId: "shinken_jan_q3_2019_2025",  label: "1月模試 第3問(19-25)",file: "data/shinken_jan_q3_2019_2025.json", legacyTrack: "jan_past" },
-  { examId: "shinken_nov_q3_2020_2025",  label: "11月模試 第3問(20-25)",file:"data/shinken_nov_q3_2020_2025.json", legacyTrack: "nov_past" },
-  { examId: "repegra_solved_24sessions", label: "既習全問題(24回分)",  file: "data/repegra_solved_24sessions.json",legacyTrack: "grammar_all" },
-  { examId: "insight_4c_full",           label: "Insight 4択(1634)",   file: "data/insight_4c_full.json",          legacyTrack: "insight_4c" },
-  { examId: "insight_reorder_full",      label: "Insight 整序(303)",   file: "data/insight_reorder_full.json",     legacyTrack: "insight_reorder" },
-];
-
-const SEASON_LABELS = {
-  nov: "高1・11月まで",
-  jan: "高1・冬〜1月模試",
-  adv: "高2・記述/共テ準備",
-};
-
-const STORE_KEY = "english_drill_attempts_v1";
-const PROFILE_KEY = "english_drill_profile_v1";
-
-let ALL_ITEMS = []; // Normalized flat view of new exam JSON questions
-let currentStudent = localStorage.getItem(PROFILE_KEY) || "1-1 #00 ゲスト";
-let currentExam = "repegra_insight_twins";
-let starFilter = 0;
-let seasonFilter = "";
-let unitFilter = "";
-let queue = [];
-let idx = 0;
-let teacherAuthed = false;
-
-function flattenExamDoc(doc, examLabel) {
-  const out = [];
-  if (doc.examType === "listening" && Array.isArray(doc.parts)) {
-    doc.parts.forEach(part => {
-      (part.questions || []).forEach(q => {
-        out.push({
-          id: `${doc.examId}_${part.id}_${q.qNum}`,
-          examId: doc.examId,
-          examLabel: examLabel || doc.title,
-          examType: "listening",
-          sectionTitle: part.title || `Part ${part.partNum}`,
-          sectionInst: part.instruction || "",
-          audioUrl: part.audioUrl || "",
-          script: q.script || "",
-          scriptJa: q.scriptJa || "",
-          situation: q.situation || "",
-          passage: null,
-          qNum: q.qNum,
-          questionType: "mcq",
-          stem: q.stem || `Question ${q.qNum}: 放送を聞いて最も適切な選択肢を選びなさい。`,
-          isDialogue: true,
-          options: q.options || [],
-          answer: q.answer,
-          answerText: (q.options && q.answer) ? q.options[q.answer - 1] : "",
-          translation: q.scriptJa || "",
-          keyPoint: q.keyPoint || "",
-          explanation: q.explanation || "",
-          optionNotes: q.optionNotes || [],
-          etymology: q.etymology || "",
-          unit: q.unit || part.title || "リスニング",
-          stars: q.stars || 2,
-          season: q.season || "jan",
-          source: q.source || `${doc.year} ${doc.session} No.${q.qNum}`,
-          classRate: q.classRate ?? null,
-          classDetail: q.classDetail ?? null,
-        });
-      });
-    });
-    return out;
-  }
-
-  (doc.sections || []).forEach(sec => {
-    if (sec.type === "passage_group" && Array.isArray(sec.passages)) {
-      sec.passages.forEach(p => {
-        (p.questions || []).forEach(q => {
-          out.push(normalizeReadingQ(doc, examLabel, sec, q, p));
-        });
-      });
-    } else {
-      (sec.questions || []).forEach(q => {
-        out.push(normalizeReadingQ(doc, examLabel, sec, q, null));
-      });
-    }
-  });
-  return out;
-}
-
-function normalizeReadingQ(doc, examLabel, sec, q, passage) {
-  return {
-    id: q.id || `${doc.examId}_${sec.id}_${q.qNum}`,
-    examId: doc.examId,
-    examLabel: examLabel || doc.title,
-    examType: "reading",
-    sectionTitle: sec.title || `セクション${sec.number}`,
-    sectionInst: sec.instruction || "",
-    audioUrl: "",
-    script: "",
-    scriptJa: "",
-    situation: "",
-    passage: passage,
-    qNum: q.qNum,
-    questionType: q.questionType || (q.options && q.options.length ? "mcq" : "input"),
-    stem: q.stem || "",
-    isDialogue: !!q.isDialogue,
-    options: q.options || [],
-    answer: q.answer,
-    answerText: q.answerText || ((q.options && q.answer) ? q.options[q.answer - 1] : ""),
-    translation: q.translation || "",
-    keyPoint: q.keyPoint || "",
-    explanation: q.explanation || "",
-    optionNotes: q.optionNotes || [],
-    etymology: q.etymology || "",
-    unit: q.unit || sec.title || "総合",
-    stars: Number(q.stars) || 2,
-    season: q.season || "jan",
-    source: q.source || `${doc.year} ${doc.session} 問${q.qNum}`,
-    classRate: q.classRate ?? null,
-    classDetail: q.classDetail ?? null,
-  };
-}
-
-function convertLegacyBank() {
-  const bank = window.QUESTION_BANK || [];
-  const labelMap = Object.fromEntries(EXAM_DEFS.map(d => [d.legacyTrack, d]));
-  return bank.map((q, i) => {
-    const def = labelMap[q.track] || { examId: q.track, label: q.track };
-    const isMcq = q.type === "mcq" && Array.isArray(q.choices) && q.choices.length > 0;
-    const ans1 = isMcq ? Number(q.answerIdx) + 1 : null;
-    const exp = q.explanation || "";
-    const jaM = exp.match(/【(?:和訳|① 完成文)】([^\n]+)/);
-    const kpM = exp.match(/【② 正解の根拠】([^\n]+)/);
-    const stem = (q.prompt || "").replace(/\(　　\)/g, "( )");
-    return {
-      id: q.id || `legacy_${i}`,
-      examId: def.examId,
-      examLabel: def.label,
-      examType: "reading",
-      sectionTitle: `セクション：${q.unit || "総合"}`,
-      sectionInst: isMcq ? "次の( )に入れるのに最も適切なものを1〜4の中から一つ選びなさい。" : "指示に従って英語を入力しなさい。",
-      audioUrl: "",
-      script: "",
-      scriptJa: "",
-      situation: "",
-      passage: null,
-      qNum: i + 1,
-      questionType: isMcq ? "mcq" : "input",
-      stem: stem,
-      isDialogue: (stem.match(/“/g) || []).length >= 2,
-      options: isMcq ? q.choices : [],
-      answer: ans1,
-      answerText: q.answerText || (isMcq ? q.choices[q.answerIdx] : ""),
-      translation: jaM ? jaM[1].trim() : "",
-      keyPoint: kpM ? kpM[1].trim() : `単元：${q.unit || "総合"}`,
-      explanation: exp,
-      optionNotes: isMcq ? q.choices.map((c, j) => `${j + 1}: ${c}${j + 1 === ans1 ? "（正解）" : "（不適）"}`) : [],
-      etymology: "",
-      unit: q.unit || "総合",
-      stars: Number(q.stars) || 2,
-      season: q.season || "jan",
-      source: q.source || "",
-      classRate: q.classRate ?? null,
-      classDetail: q.classDetail ?? null,
-    };
-  });
-}
-
-async function initData() {
-  const modeEl = document.getElementById("dataModeBadge");
-  if (location.protocol.startsWith("http")) {
-    try {
-      const mRes = await fetch("data/manifest.json");
-      if (mRes.ok) {
-        const manifest = await mRes.json();
-        const defById = Object.fromEntries(EXAM_DEFS.map(d => [d.examId, d]));
-        const docs = await Promise.all(
-          manifest.exams.map(e => fetch(e.file).then(r => r.json()).then(doc => ({ doc, label: (defById[e.examId] || {}).label || e.title })))
-        );
-        ALL_ITEMS = docs.flatMap(({ doc, label }) => flattenExamDoc(doc, label));
-        modeEl.textContent = `JSON読込: data/ (${ALL_ITEMS.length}問)`;
-        setExam("repegra_insight_twins");
-        return;
-      }
-    } catch (err) {
-      console.warn("Falling back to questions_data.js:", err);
-    }
-  }
-  // file:// double-click fallback
-  ALL_ITEMS = convertLegacyBank();
-  modeEl.textContent = `ローカル読込: v1.0互換 (${ALL_ITEMS.length}問)`;
-  setExam("repegra_insight_twins");
-}
-
-function loadAttempts() {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); }
-  catch { return []; }
-}
-function saveAttempt(rec) {
-  const arr = loadAttempts();
-  arr.push(rec);
-  localStorage.setItem(STORE_KEY, JSON.stringify(arr));
-  if (API_BASE) {
-    fetch(`${API_BASE}/api/attempts`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(rec),
-    }).catch(err => console.warn("D1 sync queued:", err));
-  }
-}
-function getMyAttempts() { return loadAttempts().filter(a => a.student === currentStudent); }
-function starStr(n) {
-  const s = Math.max(1, Math.min(3, Number(n) || 2));
-  return "★".repeat(s) + "☆".repeat(3 - s);
-}
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
-
-function saveStudentProfile() {
-  const v = document.getElementById("studentNameInput").value.trim();
-  if (!v) return;
-  currentStudent = v;
-  localStorage.setItem(PROFILE_KEY, v);
-  renderAll();
-}
-
-function switchView(v) {
-  ["student", "history", "teacher"].forEach(k => {
-    document.getElementById("view" + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle("hidden", k !== v);
-    document.getElementById("tab" + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle("active", k === v);
-  });
-  if (v === "history") renderHistory();
-  if (v === "teacher") renderTeacher();
-}
-
-function setExam(id) { currentExam = id; applyFilters(); }
-function setStarFilter(s) {
-  starFilter = s;
-  [0, 1, 2, 3].forEach(k => document.getElementById(`sf-${k}`).classList.toggle("active", k === s));
-  applyFilters();
-}
-function setSeasonFilter(s) { seasonFilter = s || ""; applyFilters(); }
-function setUnitFilter(u) { unitFilter = u || ""; applyFilters(); }
-
-function getWrongItems() {
-  const latest = {};
-  getMyAttempts().forEach(a => { latest[a.questionId] = a.isCorrect; });
-  const ids = new Set(Object.entries(latest).filter(([, ok]) => !ok).map(([id]) => id));
-  return ALL_ITEMS.filter(q => ids.has(q.id));
-}
-
-function refreshUnitDropdown() {
-  const sel = document.getElementById("unitFilter");
-  const base = currentExam === "all" ? ALL_ITEMS : (currentExam === "wrong" ? getWrongItems() : ALL_ITEMS.filter(q => q.examId === currentExam));
-  const counts = {};
-  base.forEach(q => { counts[q.unit] = (counts[q.unit] || 0) + 1; });
-  const prev = unitFilter;
-  sel.innerHTML = `<option value="">すべての単元 (${base.length})</option>` +
-    Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([u, c]) => `<option value="${esc(u)}">${esc(u)} (${c})</option>`).join("");
-  if (prev && counts[prev]) sel.value = prev; else { unitFilter = ""; sel.value = ""; }
-}
-
-function applyFilters() {
-  refreshUnitDropdown();
-  let base = currentExam === "all" ? [...ALL_ITEMS] : (currentExam === "wrong" ? getWrongItems() : ALL_ITEMS.filter(q => q.examId === currentExam));
-  if (starFilter > 0) base = base.filter(q => q.stars === starFilter);
-  if (seasonFilter) base = base.filter(q => q.season === seasonFilter);
-  if (unitFilter) base = base.filter(q => q.unit === unitFilter);
-  queue = base;
-  idx = 0;
-  document.getElementById("filteredCount").textContent = `表示中：${queue.length}問`;
-  renderAll();
-}
-
-function startWrongOnly() {
-  const wrong = getWrongItems();
-  if (!wrong.length) { alert("間違えた問題はまだありません！"); return; }
-  currentExam = "wrong";
-  applyFilters();
-}
-
-function renderTracks() {
-  const bar = document.getElementById("trackBar");
-  const pills = [{ id: "all", label: `全問題 (${ALL_ITEMS.length})` }];
-  EXAM_DEFS.forEach(d => {
-    const cnt = ALL_ITEMS.filter(q => q.examId === d.examId).length;
-    if (cnt > 0) pills.push({ id: d.examId, label: `${d.label}` });
-  });
-  bar.innerHTML = pills.map(p => `<button class="pill ${currentExam === p.id ? 'active' : ''}" onclick="setExam('${p.id}')">${esc(p.label)}</button>`).join("");
-}
-
-function renderKPIs() {
-  const mine = getMyAttempts();
-  const total = mine.length;
-  const ok = mine.filter(a => a.isCorrect).length;
-  const rate = total ? Math.round((ok / total) * 100) : 0;
-  const uniq = new Set(mine.map(a => a.questionId)).size;
-  const bsOk = new Set(mine.filter(a => a.track === "repegra_blindspot_21" && a.isCorrect).map(a => a.questionId)).size;
-  document.getElementById("kpiBar").innerHTML = `
-    <div class="kpi"><div class="lbl">総解答数</div><div class="val">${total}回</div></div>
-    <div class="kpi"><div class="lbl">正答率</div><div class="val">${rate}%</div></div>
-    <div class="kpi"><div class="lbl">演習済問題数</div><div class="val">${uniq} / ${ALL_ITEMS.length}</div></div>
-    <div class="kpi"><div class="lbl">1月盲点21問クリア</div><div class="val" style="color:#047857;">${bsOk} / 21</div></div>
-  `;
-}
-
-function updateMyRateBadge(q) {
-  const myQ = getMyAttempts().filter(a => a.questionId === q.id);
-  const mrEl = document.getElementById("qMyRateTag");
-  if (myQ.length) {
-    const okN = myQ.filter(a => a.isCorrect).length;
-    const pct = Math.round((okN / myQ.length) * 100);
-    mrEl.className = "tag tag-rate " + (pct < 50 ? "low" : (pct < 100 ? "mid" : ""));
-    mrEl.textContent = `あなた ${pct}% (${okN}/${myQ.length})`;
-  } else {
-    mrEl.className = "tag tag-rate na";
-    mrEl.textContent = "あなた 未解答";
-  }
-}
-
-function renderQuestion() {
-  if (!queue.length) {
-    document.getElementById("secTitle").textContent = "該当する問題がありません";
-    document.getElementById("secInst").textContent = "フィルタ条件を変更してください。";
-    document.getElementById("qPrompt").textContent = "";
-    document.getElementById("qBody").innerHTML = "";
-    document.getElementById("qFeedback").innerHTML = "";
-    document.getElementById("passageArea").innerHTML = "";
-    document.getElementById("audioArea").innerHTML = "";
-    return;
-  }
-  const q = queue[idx];
-  document.getElementById("secTitle").textContent = q.sectionTitle;
-  document.getElementById("secInst").textContent = q.sectionInst;
-  document.getElementById("qTrackTag").textContent = q.examLabel;
-  document.getElementById("qUnitTag").textContent = q.unit;
-  document.getElementById("qStarTag").textContent = starStr(q.stars);
-  document.getElementById("qSeasonTag").textContent = SEASON_LABELS[q.season] || q.season;
-
-  const crEl = document.getElementById("qClassRateTag");
-  if (q.classRate !== null && q.classRate !== undefined) {
-    const cls = q.classRate < 50 ? "low" : (q.classRate < 75 ? "mid" : "");
-    crEl.className = "tag tag-rate " + cls;
-    crEl.textContent = `クラス正答率 ${q.classRate}%${q.classDetail ? ` (${q.classDetail})` : ""}`;
-  } else {
-    crEl.className = "tag tag-rate na";
-    crEl.textContent = "クラス正答率 未集計";
-  }
-  updateMyRateBadge(q);
-
-  document.getElementById("qSource").textContent = q.source;
-  document.getElementById("qCounter").textContent = `${idx + 1} / ${queue.length}`;
-
-  // Listening audio slot (ready for examType === "listening")
-  document.getElementById("audioArea").innerHTML = q.audioUrl
-    ? `<audio controls src="${esc(q.audioUrl)}"></audio>` + (q.situation ? `<div class="passage-meta">${esc(q.situation)}</div>` : "")
-    : "";
-
-  // Passage group slot (ready for type === "passage_group")
-  if (q.passage) {
-    const pHtml = (q.passage.paragraphs || []).map(p => `<p style="margin:0 0 8px 0;">${esc(p)}</p>`).join("");
-    const jaHtml = (q.passage.paragraphsJa || []).map(p => `<p style="margin:0 0 6px 0;">${esc(p)}</p>`).join("");
-    document.getElementById("passageArea").innerHTML = `
-      <div class="passage-box">
-        <div class="passage-meta"><strong>${esc(q.passage.title || q.passage.label)}</strong>${q.passage.meta ? ` — ${esc(q.passage.meta)}` : ""}</div>
-        ${pHtml}
-        ${jaHtml ? `<details class="script-box"><summary>全文和訳を表示</summary><div style="font-family:'Yu Gothic',sans-serif; font-size:0.86rem; margin-top:6px;">${jaHtml}</div></details>` : ""}
-      </div>`;
-  } else {
-    document.getElementById("passageArea").innerHTML = "";
-  }
-
-  const promptEl = document.getElementById("qPrompt");
-  promptEl.textContent = q.stem;
-  promptEl.classList.toggle("dialogue", !!q.isDialogue);
-  document.getElementById("qFeedback").innerHTML = "";
-
-  const body = document.getElementById("qBody");
-  if (q.questionType === "mcq" && q.options.length) {
-    body.innerHTML = `<div class="choices">${q.options.map((c, i) =>
-      `<button class="choice-btn" id="ch-${i}" onclick="answerMCQ(${i + 1})">${i + 1}. ${esc(c)}</button>`
-    ).join("")}</div>`;
-  } else {
-    body.innerHTML = `
-      <div class="input-row">
-        <input type="text" id="ansInput" placeholder="英語を入力（スペース区切り・大文字小文字不問）" onkeydown="if(event.key==='Enter') answerInput()">
-        <button class="btn btn-primary" onclick="answerInput()">解答する</button>
-        <button class="btn" onclick="answerInput(true)">答えを見る</button>
-      </div>`;
-  }
-}
-
-function showFeedback(q, isOk, selected) {
-  saveAttempt({
-    student: currentStudent,
-    questionId: q.id,
-    track: q.examId,
-    unit: q.unit,
-    selected: selected,
-    isCorrect: isOk ? 1 : 0,
-    answeredAt: new Date().toISOString(),
-  });
-  renderKPIs();
-  updateMyRateBadge(q);
-
-  const notesHtml = (q.optionNotes && q.optionNotes.length)
-    ? `<ul class="opt-notes">${q.optionNotes.map((n, i) => `<li class="${i + 1 === q.answer ? 'opt-ok' : ''}">${esc(n)}</li>`).join("")}</ul>`
-    : "";
-
-  const scriptHtml = q.script
-    ? `<details class="script-box"><summary>放送スクリプト・和訳を表示</summary><div style="white-space:pre-line; font-family:'Times New Roman',serif; margin-top:6px;">${esc(q.script)}</div><div style="white-space:pre-line; margin-top:6px; color:#334155;">${esc(q.scriptJa)}</div></details>`
-    : "";
-
-  document.getElementById("qFeedback").innerHTML = `
-    <div class="feedback ${isOk ? 'ok' : 'ng'}">
-      <strong>${isOk ? '正解！' : '惜しい！要復習'}</strong>　正解：<code>${esc(q.answer ? `${q.answer}: ${q.answerText}` : q.answerText)}</code>
-      <div class="fb-grid">
-        ${q.translation ? `<div class="fb-row"><span class="fb-label">和訳</span>${esc(q.translation)}</div>` : ""}
-        ${q.keyPoint ? `<div class="fb-row"><span class="fb-label">ポイント</span>${esc(q.keyPoint)}</div>` : ""}
-        ${q.etymology ? `<div class="fb-row"><span class="fb-label">語源</span>${esc(q.etymology)}</div>` : ""}
-        ${q.explanation ? `<div class="fb-row"><span class="fb-label">解説</span>${esc(q.explanation)}</div>` : ""}
-        ${notesHtml ? `<div class="fb-row"><span class="fb-label">選択肢メモ</span>${notesHtml}</div>` : ""}
+      <div class="card-box">
+        <h2>コース別 演習回数</h2>
+        <div id="adminLevelBars"></div>
       </div>
-      ${scriptHtml}
-    </div>`;
-}
 
-function answerMCQ(choice1Based) {
-  const q = queue[idx];
-  const isOk = (choice1Based === q.answer);
-  q.options.forEach((_, j) => {
-    const b = document.getElementById(`ch-${j}`);
-    b.disabled = true;
-    if (j + 1 === q.answer) b.classList.add("correct");
-    else if (j + 1 === choice1Based && !isOk) b.classList.add("wrong");
-  });
-  showFeedback(q, isOk, q.options[choice1Based - 1]);
-}
+      <div class="card-box">
+        <h2>ユーザー一覧</h2>
+        <div class="admin-toolbar no-print">
+          <input id="adminSearch" type="search" placeholder="メール・名前で検索…" />
+          <select id="adminPeriod">
+            <option value="all">全期間</option>
+            <option value="7">直近7日</option>
+            <option value="30">直近30日</option>
+          </select>
+          <select id="adminSort">
+            <option value="lastDesc">最終利用（新しい順）</option>
+            <option value="attemptsDesc">演習回数（多い順）</option>
+            <option value="rateDesc">平均正答率（高い順）</option>
+            <option value="timeDesc">累計時間（長い順）</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ユーザー</th>
+                <th>演習回数</th>
+                <th>平均正答率</th>
+                <th>累計時間</th>
+                <th>最終利用</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminUserTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
 
-function norm(s) {
-  return (s || "").toLowerCase().replace(/[.,!?’'"()]/g, "").replace(/\s+/g, " ").trim();
-}
-function answerInput(reveal = false) {
-  const q = queue[idx];
-  const val = reveal ? "" : document.getElementById("ansInput").value.trim();
-  const isOk = !reveal && norm(val) === norm(q.answerText);
-  showFeedback(q, isOk, val || "(解答表示)");
-}
-function moveQ(delta) {
-  if (!queue.length) return;
-  idx = (idx + delta + queue.length) % queue.length;
-  renderQuestion();
-}
+  <!-- 演習履歴モーダル -->
+  <div id="historyModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>演習履歴</h2>
+        <button class="btn btn-sm" data-close="historyModal">閉じる</button>
+      </div>
+      <div id="historyModalBody"></div>
+    </div>
+  </div>
 
-function renderHistory() {
-  const mine = getMyAttempts();
-  const byUnit = {};
-  mine.forEach(a => {
-    if (!byUnit[a.unit]) byUnit[a.unit] = { total: 0, ok: 0 };
-    byUnit[a.unit].total++;
-    byUnit[a.unit].ok += a.isCorrect;
-  });
-  const rows = Object.entries(byUnit).sort((a, b) => (a[1].ok / a[1].total) - (b[1].ok / b[1].total))
-    .map(([u, s]) => `<tr><td>${esc(u)}</td><td class="num">${s.total}回</td><td class="num">${s.ok}回</td><td class="num">${Math.round(s.ok / s.total * 100)}%</td></tr>`).join("");
-  document.getElementById("unitStatsTable").innerHTML = rows
-    ? `<table><thead><tr><th>単元</th><th>解答数</th><th>正解数</th><th>正答率（低い順）</th></tr></thead><tbody>${rows}</tbody></table>`
-    : `<p style="color:#64748b; font-size:0.86rem;">まだ解答履歴がありません。</p>`;
-}
+  <!-- 個人詳細履歴モーダル（管理者） -->
+  <div id="userDetailModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="userDetailTitle">個人履歴詳細</h2>
+        <button class="btn btn-sm" data-close="userDetailModal">閉じる</button>
+      </div>
+      <div id="userDetailBody"></div>
+    </div>
+  </div>
 
-function loginTeacher() {
-  if (document.getElementById("teacherPass").value === "teacher") {
-    teacherAuthed = true;
-    renderTeacher();
-  } else {
-    alert("デモパスコードは teacher です。");
-  }
-}
-function logoutTeacher() { teacherAuthed = false; renderTeacher(); }
+  <!-- 管理者の追加任命モーダル -->
+  <div id="adminsModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>管理者の追加任命</h2>
+        <button class="btn btn-sm" data-close="adminsModal">閉じる</button>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+        メールアドレスを追加すると、その教員アカウントにも利用状況ダッシュボードと先生モードが許可されます。主管理者は解除できません。
+      </p>
+      <div class="ctrl-group" style="margin-bottom:14px;">
+        <input id="newAdminEmail" type="email" placeholder="teacher@example.ac.jp" style="flex:1; min-width:220px; padding:7px 10px; border:1.5px solid var(--line); border-radius:6px;" />
+        <button id="btnAddAdmin" class="btn btn-pink">任命する</button>
+      </div>
+      <div id="adminsList"></div>
+    </div>
+  </div>
 
-function renderTeacher() {
-  document.getElementById("teacherGate").classList.toggle("hidden", teacherAuthed);
-  document.getElementById("teacherPanel").classList.toggle("hidden", !teacherAuthed);
-  if (!teacherAuthed) return;
-  const all = loadAttempts();
-  const byStu = {};
-  all.forEach(a => {
-    if (!byStu[a.student]) byStu[a.student] = { total: 0, ok: 0, last: a.answeredAt, bs: new Set(), unitNg: {} };
-    const s = byStu[a.student];
-    s.total++; s.ok += a.isCorrect;
-    if (a.answeredAt > s.last) s.last = a.answeredAt;
-    if (a.track === "repegra_blindspot_21" && a.isCorrect) s.bs.add(a.questionId);
-    if (!a.isCorrect) s.unitNg[a.unit] = (s.unitNg[a.unit] || 0) + 1;
-  });
-  const rows = Object.entries(byStu).sort((a, b) => b[1].total - a[1].total).map(([name, s]) => {
-    const worst = Object.entries(s.unitNg).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([u, c]) => `${u}(${c})`).join(", ") || "—";
-    return `<tr><td><strong>${esc(name)}</strong></td><td class="num">${s.total}回</td><td class="num">${Math.round(s.ok / s.total * 100)}%</td><td class="ctr">${s.bs.size} / 21</td><td>${esc(worst)}</td><td class="ctr">${esc((s.last || "").slice(0, 16).replace("T", " "))}</td></tr>`;
-  }).join("");
-  document.getElementById("teacherSummaryTable").innerHTML = rows
-    ? `<table><thead><tr><th>生徒名</th><th>総解答</th><th>正答率</th><th>盲点21問</th><th>ミス上位単元</th><th>最終学習</th></tr></thead><tbody>${rows}</tbody></table>`
-    : `<p style="color:#64748b; font-size:0.86rem;">まだ解答データがありません。生徒用タブで数問解くとここに即時反映されます。</p>`;
+  <!-- Weblio ドラッグ検索ポップアップ -->
+  <a id="weblioPopup" class="weblio-popup" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
 
-  const qMap = {};
-  ALL_ITEMS.forEach(q => {
-    if (q.classRate !== null && q.classRate !== undefined) {
-      qMap[q.id] = { q, rate: q.classRate, detail: `実データ ${q.classDetail || ""}` };
-    }
-  });
-  const localByQ = {};
-  all.forEach(a => {
-    if (!localByQ[a.questionId]) localByQ[a.questionId] = { t: 0, ok: 0 };
-    localByQ[a.questionId].t++; localByQ[a.questionId].ok += a.isCorrect;
-  });
-  Object.entries(localByQ).forEach(([qid, s]) => {
-    const q = ALL_ITEMS.find(x => x.id === qid);
-    if (q && !qMap[qid]) qMap[qid] = { q, rate: Math.round((s.ok / s.t) * 1000) / 10, detail: `アプリ ${s.ok}/${s.t}` };
-  });
-  const worstRows = Object.values(qMap).sort((a, b) => a.rate - b.rate).slice(0, 20).map(item => `
-    <tr><td class="ctr">${starStr(item.q.stars)}</td><td>${esc(item.q.source)}</td><td>${esc(item.q.unit)}</td><td style="font-family:'Times New Roman',serif;">${esc(item.q.stem.slice(0, 72))}</td><td class="num" style="font-weight:700; color:${item.rate < 50 ? '#b91c1c' : '#0f172a'};">${item.rate}%</td><td class="ctr">${esc(item.detail)}</td></tr>`).join("");
-  document.getElementById("teacherWorstTable").innerHTML = worstRows
-    ? `<table><thead><tr><th>難易度</th><th>出典</th><th>単元</th><th>問題文</th><th>正答率</th><th>集計元</th></tr></thead><tbody>${worstRows}</tbody></table>`
-    : `<p style="color:#64748b; font-size:0.86rem;">集計データなし</p>`;
-}
-
-function exportCSV(scope) {
-  const arr = scope === "all" ? loadAttempts() : getMyAttempts();
-  const header = "student,questionId,track,unit,isCorrect,selected,answeredAt\n";
-  const body = arr.map(a => [a.student, a.questionId, a.track, a.unit, a.isCorrect, `"${(a.selected || "").replace(/"/g, '""')}"`, a.answeredAt].join(",")).join("\n");
-  const blob = new Blob(["\uFEFF" + header + body], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = scope === "all" ? "repegra_all_students.csv" : "repegra_my_history.csv";
-  a.click(); URL.revokeObjectURL(url);
-}
-
-function resetCurrentStudent() {
-  if (!confirm(`「${currentStudent}」の履歴をリセットしますか？`)) return;
-  localStorage.setItem(STORE_KEY, JSON.stringify(loadAttempts().filter(a => a.student !== currentStudent)));
-  renderAll(); renderHistory();
-}
-
-function renderAll() {
-  document.getElementById("studentNameInput").value = currentStudent;
-  document.getElementById("syncBadge").textContent = API_BASE ? "Cloudflare D1 同期ON" : "Storage: localStorage";
-  renderTracks();
-  renderKPIs();
-  renderQuestion();
-}
-
-initData();
-</script>
+  <!-- 設定 -->
+  <script src="firebase-config.js"></script>
+  <!-- Firebase v10 Compat SDK（CDN） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <!-- file:// フォールバック用 -->
+  <script src="questions_data.js"></script>
+  <!-- アプリ本体 -->
+  <script src="app.js"></script>
 </body>
 </html>

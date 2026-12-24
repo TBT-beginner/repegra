@@ -7,6 +7,34 @@
   const STORAGE_KEY_ADMINS = "repegra_v2_admins";
   const STORAGE_KEY_LOCAL_USER = "repegra_v2_local_user";
 
+  // 進研模試1月対策 キュレーションルート（STEP 1〜4）
+  const JAN_CURATED_STEPS = [
+    {
+      step: "STEP 1",
+      examId: "repegra_blindspot_21",
+      title: "盲点チェック（21問）",
+      desc: "1月模試で落としやすい頻出の盲点をまず短時間で総点検します。"
+    },
+    {
+      step: "STEP 2",
+      examId: "shinken_jan_q3_2019_2025",
+      title: "1月過去問 第3問（62問）",
+      desc: "2019〜2025年度の本物の高1・1月模試で出題形式と難度に慣れます。"
+    },
+    {
+      step: "STEP 3",
+      examId: "repegra_supplement_120",
+      title: "不足分野ミックス補強（120問）",
+      desc: "これまでの演習で手薄だった単元・複合問題を重点的に補強します。"
+    },
+    {
+      step: "STEP 4",
+      examId: "repegra_reorder_twins",
+      title: "整序類題トレーニング（120問）",
+      desc: "1月模試で差がつく語順整序を類題で反復して仕上げます。"
+    }
+  ];
+
   // 4列 × 2行（8タイル）のマッピング
   const LEVEL_TILES = [
     { id: "blindspot", label: "盲点21", examIds: ["repegra_blindspot_21"] },
@@ -441,6 +469,41 @@
   // トップ（4×2 タイル + 外部リンク）
   // =========================================================================
   function renderTopView() {
+    // 進研模試1月対策 キュレーションメニュー
+    const curatedEl = $("curatedStepsGrid");
+    if (curatedEl) {
+      curatedEl.innerHTML = JAN_CURATED_STEPS.map((s) => {
+        const rec = state.attempts[s.examId];
+        const passed = !!state.passedStages[s.examId];
+        let statusHtml = `<span class="curated-status">未着手</span>`;
+        if (passed) {
+          statusHtml = `<span class="curated-status ok">★合格 (${rec?.rate ?? 0}%)</span>`;
+        } else if (rec && rec.answered > 0) {
+          statusHtml = `<span class="curated-status">進行中 ${rec.answered}/${rec.total}</span>`;
+        }
+        return `
+          <button type="button" class="curated-card ${passed ? "is-passed" : ""}" data-exam-id="${esc(s.examId)}">
+            <div class="curated-card-top">
+              <span class="curated-step-num">${esc(s.step)}</span>
+              ${statusHtml}
+            </div>
+            <div class="curated-card-title">${esc(s.title)} →</div>
+            <div class="curated-card-sub">${esc(s.desc)}</div>
+          </button>`;
+      }).join("");
+
+      curatedEl.querySelectorAll(".curated-card").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          state.skill = "reading";
+          state.practiceMode = state.topMode;
+          syncSkillPills();
+          syncPracticeModePills();
+          await openExam(btn.dataset.examId);
+          showView("practice");
+        });
+      });
+    }
+
     const grid = $("levelGrid");
     grid.innerHTML = LEVEL_TILES.map((t) => {
       const done = t.examIds.some((id) => state.passedStages[id]);

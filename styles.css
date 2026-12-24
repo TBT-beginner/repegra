@@ -390,6 +390,126 @@ body {
   color: #fff;
 }
 
+/* 進研模試1月対策 キュレーションメニュー */
+.curated-box {
+  background: var(--paper);
+  border: 2px solid var(--pink);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin: 0 auto 30px;
+  text-align: left;
+  box-shadow: 0 4px 0 var(--pink-soft);
+}
+
+.curated-head {
+  margin-bottom: 14px;
+}
+
+.curated-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  background: var(--pink);
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+}
+
+.curated-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.curated-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.curated-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.curated-card {
+  font-family: var(--font-gothic);
+  text-align: left;
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.curated-card:hover {
+  border-color: var(--pink);
+  background: var(--pink-bg);
+  transform: translateY(-1px);
+}
+
+.curated-card.is-passed {
+  border-color: var(--pink);
+  background: #fff;
+}
+
+.curated-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.curated-step-num {
+  font-family: var(--font-num);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--pink-dark);
+  background: var(--pink-bg);
+  border: 1px solid var(--pink-soft);
+  border-radius: 4px;
+  padding: 1px 7px;
+}
+
+.curated-status {
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.curated-status.ok {
+  color: var(--pink);
+}
+
+.curated-card-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.curated-card-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.all-courses-heading {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+  margin: 0 0 14px;
+  letter-spacing: 0.05em;
+}
+
 /* 4列 × 2行 正方形ピンクタイル（約96×96px） */
 .level-grid {
   display: grid;
@@ -1523,6 +1643,9 @@ table.data-table th {
     position: static;
   }
   .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .curated-grid {
     grid-template-columns: 1fr;
   }
   .level-grid {

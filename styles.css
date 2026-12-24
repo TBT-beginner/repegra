@@ -562,7 +562,7 @@ body {
   border: 1.5px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 5px 10px;
-  max-width: 280px;
+  max-width: min(360px, 100%);
 }
 
 .ctrl-select:focus {
@@ -1519,6 +1519,12 @@ table.data-table th {
 }
 
 @media (max-width: 560px) {
+  .site-header {
+    position: static;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
   .level-grid {
     grid-template-columns: repeat(2, 96px);
   }

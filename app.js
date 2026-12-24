@@ -31,7 +31,7 @@
       step: "STEP 4",
       examId: "repegra_reorder_twins",
       title: "整序類題トレーニング（120問）",
-      desc: "1月模試で差がつく語順整序を類題で反復して仕上げます。"
+      desc: "1月模試で差がつく語順整序をワンタップ並べかえで反復します。"
     }
   ];
 
@@ -54,38 +54,52 @@
     firebaseReady: false,
     auth: null,
     db: null,
-    user: null,          // { uid, email, displayName, isDemo }
+    user: null,
     isAdmin: false,
     teacherModeAllOpen: true,
-    admins: [],          // 追加任命された管理者メールアドレス
+    admins: [],
 
     manifest: null,
-    examCache: new Map(), // examId -> exam JSON
-    allListeningExams: [],
+    examCache: new Map(),
 
     currentView: "auth",
-    topMode: "immediate", // immediate | batch
-    skill: "reading",     // reading | listening
+    topMode: "immediate",
+    skill: "reading",
     currentTileId: LEVEL_TILES[0].id,
     currentExamId: null,
+
+    // フィルタ・ミニセット制御
     currentSectionFilter: "all",
+    seasonFilter: "all",
+    starsFilter: "all",
+    statusFilter: "all",
     practiceMode: "immediate", // immediate | batch | review
+    chunkSize: 10,             // 10 | 20 | 1 | "all"
+    setIndex: 0,               // 10/20問セット番号
+    focusIndex: 0,             // 1問集中モードのインデックス
+    shuffleKeys: null,         // ランダム10問時のキー配列
+    revengeKeys: null,         // 誤答即リベンジ時のキー配列
 
     // 現在の演習データ
-    visibleQuestions: [], // [{ uid, q, sec, passage, flatIndex }]
-    answers: {},          // qKey -> 1..4 or string (input)
-    revealed: {},         // qKey -> true
-    flagged: {},          // qKey -> true
+    filteredPool: [],          // フィルタ後の全問題 [{ key, q, sec, passage }]
+    visibleQuestions: [],      // 現在画面に表示中の問題 [{ key, q, sec, passage, flatIndex }]
+    answers: {},               // qKey -> 1..4 or string
+    revealed: {},              // qKey -> true
+    flagged: {},               // qKey -> true
+    reorderDraft: {},          // qKey -> [wordIdx, ...]
     graded: false,
     kbIndex: 0,
+
+    // 今日の達成 & 連続正解
+    daily: { date: "", count: 0, streak: 0, bestStreak: 0 },
 
     // タイマー
     elapsedSec: 0,
     timerId: null,
 
-    // 保存済みレコード（localStorage 同期 & Firestore ミラー）
-    attempts: {},         // recordKey -> attempt object
-    passedStages: {}      // examId -> true
+    // 保存済みレコード
+    attempts: {},
+    passedStages: {}
   };
 
   // =========================================================================
@@ -99,6 +113,11 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
 
   function fmtTime(sec) {
     const s = Math.max(0, Math.floor(sec || 0));
@@ -154,10 +173,45 @@
         ? q.options[q.answer - 1] || ""
         : q.answerText || "";
     if (!ans) return raw;
+    if (/\([^()]*\/[^()]*\)/.test(raw)) {
+      return raw.replace(/^並べかえ[:：]\s*/, "").replace(/\([^()]*\/[^()]*\)/, ans);
+    }
     if (/\(\s*\d*\s*\)/.test(raw)) {
       return raw.replace(/\(\s*\d*\s*\)/, ans);
     }
     return q.translation && /^[A-Za-z]/.test(q.translation) ? q.translation : `${raw} ${ans}`;
+  }
+
+  // 語順整序問題から ( w1 / w2 / w3 ... ) の語群を抽出
+  function parseReorderWords(q) {
+    if (q.options && q.options.length > 0) return null;
+    const stem = String(q.stem || "");
+    const m = stem.match(/\(([^()]*\/[^()]*)\)/);
+    if (!m) return null;
+    const parts = m[1]
+      .split("/")
+      .map((w) => w.trim())
+      .filter(Boolean);
+    return parts.length >= 2 ? parts : null;
+  }
+
+  function flattenExamQuestions(exam) {
+    const list = [];
+    if (!exam) return list;
+    (exam.sections || []).forEach((sec) => {
+      if (sec.type === "passage_group" && Array.isArray(sec.passages)) {
+        sec.passages.forEach((p) => {
+          (p.questions || []).forEach((q) => {
+            list.push({ key: qKey(q, list.length), q, sec, passage: p });
+          });
+        });
+      } else {
+        (sec.questions || []).forEach((q) => {
+          list.push({ key: qKey(q, list.length), q, sec, passage: null });
+        });
+      }
+    });
+    return list;
   }
 
   function getPrimaryAdmins() {
@@ -203,10 +257,21 @@
   function loadUserAttempts() {
     if (!state.user) return;
     const all = getLocalStateStore();
-    const bucket = all[state.user.uid] || { attempts: {}, passedStages: {}, flagged: {} };
+    const bucket = all[state.user.uid] || { attempts: {}, passedStages: {}, flagged: {}, daily: null };
     state.attempts = bucket.attempts || {};
     state.passedStages = bucket.passedStages || {};
     state.flagged = bucket.flagged || {};
+    const today = todayStr();
+    if (bucket.daily && bucket.daily.date === today) {
+      state.daily = {
+        date: today,
+        count: Number(bucket.daily.count || 0),
+        streak: Number(bucket.daily.streak || 0),
+        bestStreak: Number(bucket.daily.bestStreak || 0)
+      };
+    } else {
+      state.daily = { date: today, count: 0, streak: 0, bestStreak: 0 };
+    }
   }
 
   function persistUserAttempts() {
@@ -218,7 +283,8 @@
       displayName: state.user.displayName || state.user.email,
       attempts: state.attempts,
       passedStages: state.passedStages,
-      flagged: state.flagged
+      flagged: state.flagged,
+      daily: state.daily
     };
     saveLocalStateStore(all);
   }
@@ -275,7 +341,6 @@
       }
     }
 
-    // ローカルモード
     state.firebaseReady = false;
     $("localAuthRow").hidden = false;
     $("btnGoogleLogin").textContent = "ローカル学習モードで始める（Firebase未設定）";
@@ -309,7 +374,6 @@
     state.isAdmin = checkIsAdmin(userObj.email);
     loadUserAttempts();
 
-    // Firestore の履歴があればマージ
     if (state.firebaseReady && state.db && !userObj.isDemo) {
       try {
         const snap = await state.db
@@ -338,7 +402,7 @@
   }
 
   // =========================================================================
-  // データ読み込み（data/manifest.json → file:// は questions_data.js）
+  // データ読み込み
   // =========================================================================
   async function ensureManifestLoaded() {
     if (state.manifest) return;
@@ -347,7 +411,6 @@
       if (!res.ok) throw new Error("manifest HTTP " + res.status);
       state.manifest = await res.json();
     } catch {
-      // file:// フォールバック
       state.manifest = buildManifestFromGlobalBank();
     }
     const total = state.manifest?.totalQuestions || 0;
@@ -389,7 +452,6 @@
       state.examCache.set(examId, data);
       return data;
     }
-    // フォールバック
     const byUnit = new Map();
     (meta._inlineQuestions || []).forEach((q, idx) => {
       const unit = q.unit || q.category || "一般";
@@ -408,7 +470,8 @@
         explanation: q.explanation || "",
         optionNotes: [],
         unit,
-        stars: q.stars || 2
+        stars: q.stars || 2,
+        season: q.season || "jan"
       });
     });
     const sections = [];
@@ -466,9 +529,20 @@
   }
 
   // =========================================================================
-  // トップ（4×2 タイル + 外部リンク）
+  // トップ（キュレーション + 4×2 タイル + 外部リンク）
   // =========================================================================
   function renderTopView() {
+    // 今日の学習バッジ
+    const topToday = $("topTodayPill");
+    if (topToday) {
+      if (state.daily.count > 0) {
+        topToday.hidden = false;
+        topToday.textContent = `今日 ${state.daily.count}問解答${state.daily.bestStreak >= 3 ? ` ／ 最大${state.daily.bestStreak}連続正解` : ""}`;
+      } else {
+        topToday.hidden = true;
+      }
+    }
+
     // 進研模試1月対策 キュレーションメニュー
     const curatedEl = $("curatedStepsGrid");
     if (curatedEl) {
@@ -536,7 +610,6 @@
     syncSkillPills();
     syncPracticeModePills();
 
-    // 該当タイルの試験IDを優先し、なければ manifest 先頭
     const available = tile.examIds.filter((id) =>
       (state.manifest?.exams || []).some((e) => e.examId === id)
     );
@@ -564,20 +637,42 @@
   function populateSectionFilter(exam) {
     const sel = $("sectionFilter");
     const secs = exam?.sections || [];
+    const totalAnswered = Object.keys(state.answers).filter((k) => state.answers[k] !== "").length;
     sel.innerHTML =
-      `<option value="all">全大問（${exam?.totalQuestions || 0}問）</option>` +
+      `<option value="all">全大問（${totalAnswered}/${exam?.totalQuestions || 0}問）</option>` +
       secs
-        .map(
-          (s) =>
-            `<option value="${esc(s.id)}" ${s.id === state.currentSectionFilter ? "selected" : ""}>${esc(s.title)}</option>`
-        )
+        .map((s) => {
+          let qs = [];
+          if (s.type === "passage_group") {
+            (s.passages || []).forEach((p) => (qs = qs.concat(p.questions || [])));
+          } else {
+            qs = s.questions || [];
+          }
+          const done = qs.filter((q, i) => {
+            const val = state.answers[qKey(q, i)];
+            return val !== undefined && val !== null && val !== "";
+          }).length;
+          return `<option value="${esc(s.id)}" ${s.id === state.currentSectionFilter ? "selected" : ""}>${esc(s.title)}（${done}/${qs.length}）</option>`;
+        })
         .join("");
   }
 
-  async function openExam(examId) {
+  async function openExam(examId, opts = {}) {
     stopTimer();
     state.currentExamId = examId;
-    state.currentSectionFilter = "all";
+    state.currentSectionFilter = opts.sectionFilter || "all";
+    state.seasonFilter = opts.seasonFilter || "all";
+    state.starsFilter = opts.starsFilter || "all";
+    state.statusFilter = opts.statusFilter || "all";
+    state.shuffleKeys = null;
+    state.revengeKeys = null;
+    state.reorderDraft = {};
+    state.setIndex = 0;
+    state.focusIndex = 0;
+
+    $("seasonFilter").value = state.seasonFilter;
+    $("starsFilter").value = state.starsFilter;
+    $("statusFilter").value = state.statusFilter;
     populateExamSelect();
 
     if (state.skill === "listening") {
@@ -587,25 +682,142 @@
 
     const exam = await loadExam(examId);
     if (!exam) return;
-    populateSectionFilter(exam);
 
     // 途中再開データ復元
     const saved = state.attempts[examId];
     state.answers = saved ? { ...(saved.answers || {}) } : {};
     state.revealed = saved ? { ...(saved.revealed || {}) } : {};
-    state.graded = saved ? !!saved.graded : false;
+    state.graded = false;
     state.elapsedSec = saved ? Number(saved.elapsedSec || 0) : 0;
     $("timerVal").textContent = fmtTime(state.elapsedSec);
+
+    // 問題数に応じてミニセット単位を自動設定（26問以上はデフォルト10問ずつでだれない！）
+    if (opts.chunkSize !== undefined) {
+      state.chunkSize = opts.chunkSize;
+    } else {
+      state.chunkSize = (exam.totalQuestions || 0) > 25 ? 10 : "all";
+    }
+    syncChunkPills();
+    populateSectionFilter(exam);
+
+    if (opts.shuffle10) {
+      computeFilteredPool();
+      startRandom10(false);
+    } else {
+      computeFilteredPool();
+      jumpToFirstUnfinishedSet(false);
+    }
 
     renderStageBar();
     renderPractice();
     focusFirstUnanswered();
   }
 
+  function computeFilteredPool() {
+    const exam = state.examCache.get(state.currentExamId);
+    const all = flattenExamQuestions(exam);
+    const pool = all.filter((item) => {
+      const { key, q, sec } = item;
+      if (state.revengeKeys) {
+        return state.revengeKeys.includes(key);
+      }
+      if (state.currentSectionFilter !== "all" && sec.id !== state.currentSectionFilter) return false;
+      if (state.seasonFilter !== "all" && q.season && q.season !== state.seasonFilter) return false;
+      if (state.starsFilter !== "all" && String(q.stars || "") !== state.starsFilter) return false;
+
+      const val = state.answers[key];
+      const hasAns = val !== undefined && val !== null && val !== "";
+      const isWrong = hasAns && !isCorrectAnswer(q, val);
+
+      if (state.practiceMode === "review") {
+        if (!state.flagged[key] && !isWrong) return false;
+      }
+      if (state.statusFilter === "unanswered" && hasAns) return false;
+      if (state.statusFilter === "wrong" && !isWrong && !state.flagged[key]) return false;
+      return true;
+    });
+
+    if (state.shuffleKeys) {
+      const byKey = new Map(all.map((it) => [it.key, it]));
+      state.filteredPool = state.shuffleKeys.map((k) => byKey.get(k)).filter(Boolean);
+    } else {
+      state.filteredPool = pool;
+    }
+  }
+
+  function startRandom10(shouldRender = true) {
+    state.revengeKeys = null;
+    state.shuffleKeys = null;
+    computeFilteredPool();
+    const pool = state.filteredPool;
+    if (!pool.length) {
+      alert("条件に一致する問題がありません。フィルタを緩めてください。");
+      return;
+    }
+    const unanswered = pool.filter((it) => {
+      const v = state.answers[it.key];
+      return v === undefined || v === null || v === "";
+    });
+    const answered = pool.filter((it) => {
+      const v = state.answers[it.key];
+      return v !== undefined && v !== null && v !== "";
+    });
+    const pick = (arr) => {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+    const picked = [...pick(unanswered), ...pick(answered)].slice(0, 10);
+    state.shuffleKeys = picked.map((it) => it.key);
+    state.chunkSize = 10;
+    state.setIndex = 0;
+    state.focusIndex = 0;
+    state.graded = false;
+    syncChunkPills();
+    computeFilteredPool();
+    if (shouldRender) {
+      renderPractice();
+      focusFirstUnanswered();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function getTotalSets() {
+    if (state.chunkSize === "all" || state.chunkSize === 1) return 1;
+    return Math.max(1, Math.ceil(state.filteredPool.length / Number(state.chunkSize)));
+  }
+
+  function jumpToFirstUnfinishedSet(shouldRender = true) {
+    if (state.chunkSize === "all") {
+      state.setIndex = 0;
+      return;
+    }
+    const firstUnans = state.filteredPool.findIndex((it) => {
+      const v = state.answers[it.key];
+      return v === undefined || v === null || v === "";
+    });
+    if (state.chunkSize === 1) {
+      state.focusIndex = firstUnans >= 0 ? firstUnans : 0;
+    } else {
+      const size = Number(state.chunkSize);
+      state.setIndex = firstUnans >= 0 ? Math.floor(firstUnans / size) : 0;
+    }
+    if (shouldRender) {
+      renderPractice();
+      focusFirstUnanswered();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   function renderListeningPlaceholder() {
     $("sectionFilter").innerHTML = `<option value="all">リスニング準備中</option>`;
+    $("setNavBar").hidden = true;
     $("jumpBar").innerHTML = "";
     $("scoreBanner").hidden = true;
+    $("practiceFooter").innerHTML = "";
     $("practiceContent").innerHTML = `
       <div class="empty-state">
         <h3 style="margin-top:0; color:var(--ink);">リスニング問題データ準備中</h3>
@@ -664,110 +876,373 @@
     });
   }
 
+  function renderSetNavBar() {
+    const nav = $("setNavBar");
+    $("btnResetOrder").hidden = !state.shuffleKeys && !state.revengeKeys;
+
+    if (state.revengeKeys) {
+      nav.hidden = false;
+      $("btnPrevSet").hidden = true;
+      $("btnNextSet").hidden = true;
+      $("btnJumpUnfinishedSet").hidden = true;
+      $("setSelect").hidden = true;
+      $("setSummaryMeta").textContent = `🔥 誤答リベンジ中（${state.filteredPool.length}問）`;
+      return;
+    }
+
+    if (state.shuffleKeys) {
+      nav.hidden = false;
+      $("btnPrevSet").hidden = true;
+      $("btnNextSet").hidden = true;
+      $("btnJumpUnfinishedSet").hidden = true;
+      $("setSelect").hidden = true;
+      $("setSummaryMeta").textContent = `🎲 ランダム抽出 10問チャレンジ`;
+      return;
+    }
+
+    const totalSets = getTotalSets();
+    if (state.chunkSize === "all" || state.chunkSize === 1 || totalSets <= 1) {
+      nav.hidden = true;
+      return;
+    }
+
+    nav.hidden = false;
+    $("btnPrevSet").hidden = false;
+    $("btnNextSet").hidden = false;
+    $("btnJumpUnfinishedSet").hidden = false;
+    $("setSelect").hidden = false;
+
+    const size = Number(state.chunkSize);
+    state.setIndex = Math.max(0, Math.min(totalSets - 1, state.setIndex));
+    $("btnPrevSet").disabled = state.setIndex <= 0;
+    $("btnNextSet").disabled = state.setIndex >= totalSets - 1;
+    $("btnPrevSet").textContent = `← 前の${size}問`;
+    $("btnNextSet").textContent = `次の${size}問 →`;
+
+    const sel = $("setSelect");
+    const optsHtml = [];
+    let clearedSets = 0;
+    for (let i = 0; i < totalSets; i++) {
+      const start = i * size;
+      const slice = state.filteredPool.slice(start, start + size);
+      let ans = 0;
+      let ok = 0;
+      slice.forEach((it) => {
+        const v = state.answers[it.key];
+        if (v !== undefined && v !== null && v !== "") {
+          ans++;
+          if (isCorrectAnswer(it.q, v)) ok++;
+        }
+      });
+      const doneAll = slice.length > 0 && ans === slice.length;
+      const cleared = doneAll && Math.round((ok / slice.length) * 100) >= PASS_RATE;
+      if (cleared) clearedSets++;
+      const status = cleared
+        ? `★クリア (${ok}/${slice.length})`
+        : ans > 0
+        ? `進行中 ${ans}/${slice.length}`
+        : `未着手`;
+      optsHtml.push(
+        `<option value="${i}" ${i === state.setIndex ? "selected" : ""}>セット ${i + 1}（${start + 1}〜${start + slice.length}問）｜${status}</option>`
+      );
+    }
+    sel.innerHTML = optsHtml.join("");
+    $("setSummaryMeta").textContent = `全 ${totalSets} セット中 ${clearedSets} セットクリア`;
+  }
+
   function renderPractice() {
     const exam = state.examCache.get(state.currentExamId);
     if (!exam) return;
 
+    computeFilteredPool();
+    populateSectionFilter(exam);
+    renderSetNavBar();
+
     const container = $("practiceContent");
-    const visible = [];
+    const footer = $("practiceFooter");
+
+    if (!state.filteredPool.length) {
+      state.visibleQuestions = [];
+      container.innerHTML = `<div class="empty-state">
+        <p style="margin:0 0 12px;">現在の絞り込み条件に該当する問題がありません。</p>
+        <button type="button" class="btn btn-soft" id="btnResetFiltersEmpty">絞り込みを解除する</button>
+      </div>`;
+      footer.innerHTML = "";
+      const resetBtn = $("btnResetFiltersEmpty");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          state.currentSectionFilter = "all";
+          state.seasonFilter = "all";
+          state.starsFilter = "all";
+          state.statusFilter = "all";
+          state.practiceMode = "immediate";
+          state.revengeKeys = null;
+          state.shuffleKeys = null;
+          $("seasonFilter").value = "all";
+          $("starsFilter").value = "all";
+          $("statusFilter").value = "all";
+          syncPracticeModePills();
+          renderPractice();
+        });
+      }
+      renderJumpBar();
+      updateProgressAndScore();
+      return;
+    }
+
+    // 表示するスライスを決定
+    let slice = [];
+    if (state.chunkSize === 1) {
+      state.focusIndex = Math.max(0, Math.min(state.filteredPool.length - 1, state.focusIndex));
+      slice = [state.filteredPool[state.focusIndex]];
+    } else if (state.chunkSize === "all") {
+      slice = state.filteredPool;
+    } else {
+      const size = Number(state.chunkSize);
+      const totalSets = getTotalSets();
+      state.setIndex = Math.max(0, Math.min(totalSets - 1, state.setIndex));
+      slice = state.filteredPool.slice(state.setIndex * size, (state.setIndex + 1) * size);
+    }
+
+    const visible = slice.map((it, i) => ({ ...it, flatIndex: i }));
+    state.visibleQuestions = visible;
+
+    // 1問集中モードのヒント更新
+    if (state.chunkSize === 1) {
+      $("kbHintText").innerHTML =
+        `1問集中モード：<kbd>1</kbd>〜<kbd>4</kbd> で解答 ／ <kbd>Enter</kbd>・<kbd>→</kbd> で次の問題 ／ <kbd>←</kbd> で前の問題 ／ 解説内の英単語ドラッグで Weblio 検索。`;
+    } else {
+      $("kbHintText").innerHTML =
+        `操作ヒント：<kbd>1</kbd>〜<kbd>4</kbd> で解答 ／ <kbd>Enter</kbd>・<kbd>↓</kbd> で次の問題 ／ <kbd>↑</kbd> で前の問題 ／ 解説内の英単語ドラッグで Weblio 検索。`;
+    }
+
+    // 描画：1問集中モード or セクション／長文2ペインモード
     let html = "";
+    if (state.chunkSize === 1) {
+      const item = visible[0];
+      if (item.passage) {
+        html = renderPassageGroupHtml(item.sec, item.passage, [item]);
+      } else {
+        html = `<div class="focus-mode-wrap">
+          <div class="sec-header">
+            <div>
+              <h2 class="sec-title">${esc(item.sec.title)}</h2>
+              <p class="sec-inst">${esc(item.sec.instruction || "")}</p>
+            </div>
+          </div>
+          ${renderQuestionCard(item.q, item.key, 0)}
+        </div>`;
+      }
+    } else {
+      // 連続する (sec, passage) でグループ化して描画（番号順でもシャッフルでも綺麗に表示）
+      const groups = [];
+      visible.forEach((item) => {
+        const gid = `${item.sec.id}::${item.passage ? item.passage.id || item.passage.label : ""}`;
+        const last = groups[groups.length - 1];
+        if (last && last.gid === gid) {
+          last.items.push(item);
+        } else {
+          groups.push({ gid, sec: item.sec, passage: item.passage, items: [item] });
+        }
+      });
 
-    const sections = (exam.sections || []).filter(
-      (s) => state.currentSectionFilter === "all" || s.id === state.currentSectionFilter
-    );
-
-    sections.forEach((sec) => {
-      if (sec.type === "passage_group" && Array.isArray(sec.passages)) {
-        sec.passages.forEach((p) => {
-          const qs = filterByReview(p.questions || []);
-          if (!qs.length && state.practiceMode === "review") return;
-          const pParas = (p.paragraphs || [])
-            .map(
-              (text, idx) =>
-                `<div class="para-row"><span class="para-num">¶${idx + 1}</span><span>${esc(text)}</span></div>`
-            )
-            .join("");
-          const pJaParas = (p.paragraphsJa || [])
-            .map((t, idx) => `<p style="margin:0 0 8px;"><strong>¶${idx + 1}</strong> ${esc(t)}</p>`)
-            .join("");
-          const qCards = qs
-            .map((q) => {
-              const key = qKey(q, visible.length);
-              const flatIndex = visible.length;
-              visible.push({ key, q, sec, passage: p, flatIndex });
-              return renderQuestionCard(q, key, flatIndex);
-            })
-            .join("");
-
+      groups.forEach((g) => {
+        if (g.passage) {
+          html += renderPassageGroupHtml(g.sec, g.passage, g.items);
+        } else {
           html += `
             <div class="section-block">
               <div class="sec-header">
                 <div>
-                  <h2 class="sec-title">${esc(sec.title)}</h2>
-                  <p class="sec-inst">${esc(sec.instruction || "")}</p>
+                  <h2 class="sec-title">${esc(g.sec.title)}</h2>
+                  <p class="sec-inst">${esc(g.sec.instruction || "")}</p>
                 </div>
               </div>
-              <div class="passage-layout">
-                <div class="passage-pane">
-                  <span class="passage-label">${esc(p.label || p.id || "PASSAGE")}</span>
-                  ${p.title ? `<h3 class="passage-title-en">${esc(p.title)}</h3>` : ""}
-                  ${pParas}
-                  ${
-                    pJaParas
-                      ? `<details class="passage-ja-details">
-                          <summary>全文和訳を表示</summary>
-                          ${p.meta ? `<div class="passage-ja-meta">${esc(p.meta)}</div>` : ""}
-                          <div class="passage-ja-body">${pJaParas}</div>
-                        </details>`
-                      : ""
-                  }
-                </div>
-                <div class="q-list">${qCards}</div>
+              <div class="q-list">
+                ${g.items.map((it) => renderQuestionCard(it.q, it.key, it.flatIndex)).join("")}
               </div>
             </div>`;
-        });
-      } else {
-        const qs = filterByReview(sec.questions || []);
-        if (!qs.length && state.practiceMode === "review") return;
-        const qCards = qs
-          .map((q) => {
-            const key = qKey(q, visible.length);
-            const flatIndex = visible.length;
-            visible.push({ key, q, sec, passage: null, flatIndex });
-            return renderQuestionCard(q, key, flatIndex);
-          })
-          .join("");
-        html += `
-          <div class="section-block">
-            <div class="sec-header">
-              <div>
-                <h2 class="sec-title">${esc(sec.title)}</h2>
-                <p class="sec-inst">${esc(sec.instruction || "")}</p>
-              </div>
-            </div>
-            <div class="q-list">${qCards}</div>
-          </div>`;
-      }
-    });
+        }
+      });
+    }
 
-    state.visibleQuestions = visible;
-    container.innerHTML =
-      html ||
-      `<div class="empty-state">要復習（★マークまたは誤答）の問題がありません。モードを「即座に解説」または「まとめて解説」に切り替えてください。</div>`;
-
+    container.innerHTML = html;
+    renderPracticeFooter();
     bindQuestionEvents();
     renderJumpBar();
     updateProgressAndScore();
-    applyKbFocus();
+    applyKbFocus(false);
   }
 
-  function filterByReview(qs) {
-    if (state.practiceMode !== "review") return qs;
-    return qs.filter((q, i) => {
-      const k = qKey(q, i);
-      const wrong = state.answers[k] !== undefined && !isCorrectAnswer(q, state.answers[k]);
-      return !!state.flagged[k] || wrong;
+  function renderPassageGroupHtml(sec, p, items) {
+    const pParas = (p.paragraphs || [])
+      .map(
+        (text, idx) =>
+          `<div class="para-row"><span class="para-num">¶${idx + 1}</span><span>${esc(text)}</span></div>`
+      )
+      .join("");
+    const pJaParas = (p.paragraphsJa || [])
+      .map((t, idx) => `<p style="margin:0 0 8px;"><strong>¶${idx + 1}</strong> ${esc(t)}</p>`)
+      .join("");
+    const qCards = items.map((it) => renderQuestionCard(it.q, it.key, it.flatIndex)).join("");
+    return `
+      <div class="section-block">
+        <div class="sec-header">
+          <div>
+            <h2 class="sec-title">${esc(sec.title)}</h2>
+            <p class="sec-inst">${esc(sec.instruction || "")}</p>
+          </div>
+        </div>
+        <div class="passage-layout">
+          <div class="passage-pane">
+            <span class="passage-label">${esc(p.label || p.id || "PASSAGE")}</span>
+            ${p.title ? `<h3 class="passage-title-en">${esc(p.title)}</h3>` : ""}
+            ${pParas}
+            ${
+              pJaParas
+                ? `<details class="passage-ja-details">
+                    <summary>全文和訳を表示</summary>
+                    ${p.meta ? `<div class="passage-ja-meta">${esc(p.meta)}</div>` : ""}
+                    <div class="passage-ja-body">${pJaParas}</div>
+                  </details>`
+                : ""
+            }
+          </div>
+          <div class="q-list">${qCards}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderPracticeFooter() {
+    const footer = $("practiceFooter");
+    if (!state.visibleQuestions.length) {
+      footer.innerHTML = "";
+      return;
+    }
+
+    if (state.chunkSize === 1) {
+      const cur = state.focusIndex;
+      const total = state.filteredPool.length;
+      footer.innerHTML = `
+        <div class="focus-nav-bar">
+          <button type="button" class="btn" id="btnFocusPrev" ${cur <= 0 ? "disabled" : ""}>← 前の問題</button>
+          <span class="focus-counter">${cur + 1} / ${total} 問</span>
+          <button type="button" class="btn btn-pink" id="btnFocusNext" ${cur >= total - 1 ? "disabled" : ""}>次の問題 →</button>
+        </div>`;
+      $("btnFocusPrev").addEventListener("click", () => {
+        if (state.focusIndex > 0) {
+          state.focusIndex--;
+          state.kbIndex = 0;
+          renderPractice();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+      $("btnFocusNext").addEventListener("click", () => {
+        if (state.focusIndex < total - 1) {
+          state.focusIndex++;
+          state.kbIndex = 0;
+          renderPractice();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+      return;
+    }
+
+    // 現在のミニセットが全問解答済みなら達成カードを表示！
+    let answered = 0;
+    let correct = 0;
+    const wrongKeys = [];
+    state.visibleQuestions.forEach((v) => {
+      const val = state.answers[v.key];
+      if (val !== undefined && val !== null && val !== "") {
+        answered++;
+        if (isCorrectAnswer(v.q, val)) correct++;
+        else wrongKeys.push(v.key);
+      }
     });
+
+    const total = state.visibleQuestions.length;
+    const allDone = total > 0 && answered === total;
+    const totalSets = getTotalSets();
+    const hasNextSet = !state.shuffleKeys && !state.revengeKeys && state.chunkSize !== "all" && state.setIndex < totalSets - 1;
+
+    if (allDone) {
+      const rate = Math.round((correct / total) * 100);
+      const cleared = rate >= PASS_RATE;
+      const setName = state.revengeKeys
+        ? "誤答リベンジ"
+        : state.shuffleKeys
+        ? "ランダム10問"
+        : state.chunkSize === "all"
+        ? "このコース"
+        : `セット ${state.setIndex + 1}（${total}問）`;
+
+      footer.innerHTML = `
+        <div class="set-complete-card">
+          <div>
+            <h3 class="set-complete-title">${cleared ? "★ " : ""}${esc(setName)} 完了！ ${correct} / ${total}（${rate}%）</h3>
+            <p class="set-complete-sub">
+              ${cleared ? "ナイスペース！この調子で次のミニセットへ進みましょう。" : `間違えた ${wrongKeys.length} 問を今すぐリベンジすると定着率がぐっと上がります。`}
+            </p>
+          </div>
+          <div class="ctrl-group">
+            ${wrongKeys.length ? `<button type="button" class="btn btn-soft" id="btnRevengeWrong">間違えた ${wrongKeys.length}問だけ即リベンジ</button>` : ""}
+            ${hasNextSet ? `<button type="button" class="btn btn-pink" id="btnCompleteNextSet">次の${state.chunkSize}問へ進む →</button>` : ""}
+            ${state.shuffleKeys ? `<button type="button" class="btn btn-pink" id="btnCompleteShuffleAgain">🎲 もう10問ランダムに挑戦</button>` : ""}
+            ${state.revengeKeys ? `<button type="button" class="btn btn-pink" id="btnExitRevenge">元のセットへ戻る</button>` : ""}
+          </div>
+        </div>`;
+
+      const revBtn = $("btnRevengeWrong");
+      if (revBtn) {
+        revBtn.addEventListener("click", () => {
+          wrongKeys.forEach((k) => {
+            delete state.answers[k];
+            delete state.revealed[k];
+            delete state.reorderDraft[k];
+          });
+          state.revengeKeys = wrongKeys;
+          state.graded = false;
+          renderPractice();
+          focusFirstUnanswered();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+      const nextBtn = $("btnCompleteNextSet");
+      if (nextBtn) {
+        nextBtn.addEventListener("click", () => {
+          state.setIndex++;
+          state.graded = false;
+          renderPractice();
+          focusFirstUnanswered();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+      const shufBtn = $("btnCompleteShuffleAgain");
+      if (shufBtn) shufBtn.addEventListener("click", () => startRandom10(true));
+      const exitBtn = $("btnExitRevenge");
+      if (exitBtn) {
+        exitBtn.addEventListener("click", () => {
+          state.revengeKeys = null;
+          renderPractice();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+    } else if (hasNextSet) {
+      footer.innerHTML = `
+        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="btn btn-soft" id="btnFooterNextSet">次の${state.chunkSize}問へ →</button>
+        </div>`;
+      $("btnFooterNextSet").addEventListener("click", () => {
+        state.setIndex++;
+        state.graded = false;
+        renderPractice();
+        focusFirstUnanswered();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    } else {
+      footer.innerHTML = "";
+    }
   }
 
   function renderQuestionCard(q, key, flatIndex) {
@@ -775,11 +1250,13 @@
     const hasAns = userVal !== undefined && userVal !== null && userVal !== "";
     const showExp =
       state.graded ||
-      (state.practiceMode === "immediate" && !!state.revealed[key]) ||
-      (state.practiceMode === "review" && !!state.revealed[key]);
+      ((state.practiceMode === "immediate" || state.practiceMode === "review") &&
+        !!state.revealed[key]);
     const ok = hasAns && isCorrectAnswer(q, userVal);
     const flagged = !!state.flagged[key];
     const stars = q.stars ? "★".repeat(q.stars) + "☆".repeat(Math.max(0, 3 - q.stars)) : "";
+    const seasonLabel =
+      q.season === "jan" ? "1月模試" : q.season === "nov" ? "11月基礎" : q.season === "adv" ? "高2発展" : "";
 
     let resultPill = "";
     if (showExp && hasAns) {
@@ -817,13 +1294,47 @@
         })
         .join("")}</div>`;
     } else {
-      bodyHtml = `<div class="input-answer-row">
-        <input type="text" class="js-input-ans" data-qkey="${esc(key)}" value="${esc(userVal || "")}" placeholder="英文または語群を入力して Enter…" />
-        <button type="button" class="btn btn-soft js-check-input" data-qkey="${esc(key)}">解答確定</button>
-      </div>`;
+      const words = parseReorderWords(q);
+      if (words) {
+        const draft = state.reorderDraft[key] || [];
+        const usedSet = new Set(draft);
+        const trayHtml = draft.length
+          ? draft
+              .map(
+                (wIdx, pos) =>
+                  `<button type="button" class="word-chip is-placed js-reorder-remove" data-qkey="${esc(key)}" data-pos="${pos}">${esc(words[wIdx])}</button>`
+              )
+              .join("")
+          : `<span class="reorder-placeholder">下の単語タイルを順番にタップして並べかえ（直接入力も可）</span>`;
+
+        const poolHtml = words
+          .map(
+            (w, wIdx) =>
+              `<button type="button" class="word-chip ${usedSet.has(wIdx) ? "is-used" : ""} js-reorder-add" data-qkey="${esc(key)}" data-widx="${wIdx}">${esc(w)}</button>`
+          )
+          .join("");
+
+        const draftText = draft.length ? draft.map((i) => words[i]).join(" ") : (userVal || "");
+        bodyHtml = `
+          <div class="reorder-builder no-print">
+            <div class="reorder-answer-tray">${trayHtml}</div>
+            <div class="reorder-pool">${poolHtml}</div>
+          </div>
+          <div class="input-answer-row">
+            <input type="text" class="js-input-ans" data-qkey="${esc(key)}" value="${esc(draftText)}" placeholder="単語をタップ、またはキーボード入力して Enter…" />
+            <button type="button" class="btn btn-sm btn-ghost js-reorder-undo" data-qkey="${esc(key)}">1語戻す</button>
+            <button type="button" class="btn btn-sm btn-ghost js-reorder-reset" data-qkey="${esc(key)}">やり直し</button>
+            <button type="button" class="btn btn-pink js-check-input" data-qkey="${esc(key)}">解答確定</button>
+          </div>`;
+      } else {
+        bodyHtml = `<div class="input-answer-row">
+          <input type="text" class="js-input-ans" data-qkey="${esc(key)}" value="${esc(userVal || "")}" placeholder="英文または語句を入力して Enter…" />
+          <button type="button" class="btn btn-pink js-check-input" data-qkey="${esc(key)}">解答確定</button>
+        </div>`;
+      }
     }
 
-    const expHtml = showExp ? renderExplanation(q) : "";
+    const expHtml = showExp ? renderExplanation(q, key, flatIndex) : "";
     const cardStateCls = showExp && hasAns ? (ok ? "is-correct" : "is-wrong") : "";
 
     return `
@@ -832,7 +1343,9 @@
           <div class="q-head-left">
             <span class="q-num-badge">Q${q.qNum ?? flatIndex + 1}</span>
             ${q.unit ? `<span class="q-unit-tag">${esc(q.unit)}</span>` : ""}
+            ${seasonLabel ? `<span class="q-unit-tag">${esc(seasonLabel)}</span>` : ""}
             ${stars ? `<span class="q-stars" title="難易度">${stars}</span>` : ""}
+            ${q.classRate != null ? `<span class="class-rate-pill" title="${esc(q.classDetail || "クラス正答率")}">クラス正答率 ${Math.round(q.classRate)}%</span>` : ""}
             ${resultPill}
           </div>
           <div class="q-head-right no-print">
@@ -851,7 +1364,7 @@
       </article>`;
   }
 
-  function renderExplanation(q) {
+  function renderExplanation(q, key, flatIndex) {
     const notes = Array.isArray(q.optionNotes) ? q.optionNotes : [];
     const notesHtml = notes.length
       ? `<ul class="opt-notes-list">${notes
@@ -870,6 +1383,11 @@
         </details>`
       : "";
 
+    const hasNext =
+      state.chunkSize === 1
+        ? state.focusIndex < state.filteredPool.length - 1
+        : flatIndex < state.visibleQuestions.length - 1;
+
     return `
       <div class="exp-panel">
         ${scriptHtml}
@@ -882,15 +1400,62 @@
         ${q.explanation ? `<div class="exp-row"><span class="exp-label">解説</span><div class="exp-text">${esc(q.explanation)}</div></div>` : ""}
         ${notesHtml ? `<div class="exp-row"><span class="exp-label">選択肢</span><div>${notesHtml}</div></div>` : ""}
         ${q.etymology ? `<div class="exp-row"><span class="exp-label">語源</span><div class="etym-box">${esc(q.etymology)}</div></div>` : ""}
+        <div class="exp-actions no-print">
+          <button type="button" class="btn btn-sm js-speak" data-qkey="${esc(key)}">🔊 完成文を聴く</button>
+          ${hasNext ? `<button type="button" class="btn btn-sm btn-pink js-next-q" data-flat="${flatIndex}">次の問題へ → (Enter)</button>` : ""}
+        </div>
       </div>`;
   }
 
   function bindQuestionEvents() {
     document.querySelectorAll(".opt-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        selectAnswer(btn.dataset.qkey, Number(btn.dataset.opt));
+      });
+    });
+
+    // 語順整序タイル
+    document.querySelectorAll(".js-reorder-add").forEach((btn) => {
+      btn.addEventListener("click", () => {
         const key = btn.dataset.qkey;
-        const opt = Number(btn.dataset.opt);
-        selectAnswer(key, opt, true);
+        const wIdx = Number(btn.dataset.widx);
+        const cur = state.reorderDraft[key] ? state.reorderDraft[key].slice() : [];
+        if (!cur.includes(wIdx)) cur.push(wIdx);
+        state.reorderDraft[key] = cur;
+        const idx = state.visibleQuestions.findIndex((v) => v.key === key);
+        if (idx >= 0) state.kbIndex = idx;
+        renderPractice();
+      });
+    });
+
+    document.querySelectorAll(".js-reorder-remove").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.qkey;
+        const pos = Number(btn.dataset.pos);
+        const cur = state.reorderDraft[key] ? state.reorderDraft[key].slice() : [];
+        cur.splice(pos, 1);
+        state.reorderDraft[key] = cur;
+        renderPractice();
+      });
+    });
+
+    document.querySelectorAll(".js-reorder-undo").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.qkey;
+        const cur = state.reorderDraft[key] ? state.reorderDraft[key].slice() : [];
+        cur.pop();
+        state.reorderDraft[key] = cur;
+        renderPractice();
+      });
+    });
+
+    document.querySelectorAll(".js-reorder-reset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.qkey;
+        state.reorderDraft[key] = [];
+        const inp = document.querySelector(`.js-input-ans[data-qkey="${CSS.escape(key)}"]`);
+        if (inp) inp.value = "";
+        renderPractice();
       });
     });
 
@@ -898,7 +1463,7 @@
       btn.addEventListener("click", () => {
         const key = btn.dataset.qkey;
         const inp = document.querySelector(`.js-input-ans[data-qkey="${CSS.escape(key)}"]`);
-        if (inp) selectAnswer(key, inp.value.trim(), true);
+        if (inp && inp.value.trim()) selectAnswer(key, inp.value.trim());
       });
     });
 
@@ -906,7 +1471,7 @@
       inp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          selectAnswer(inp.dataset.qkey, inp.value.trim(), true);
+          if (inp.value.trim()) selectAnswer(inp.dataset.qkey, inp.value.trim());
         }
       });
     });
@@ -929,35 +1494,115 @@
       });
     });
 
+    document.querySelectorAll(".js-next-q").forEach((btn) => {
+      btn.addEventListener("click", () => goNextQuestion());
+    });
+
     document.querySelectorAll(".q-card").forEach((card) => {
       card.addEventListener("click", (e) => {
         if (e.target.closest("button, input, a, summary")) return;
         state.kbIndex = Number(card.dataset.flat || 0);
-        applyKbFocus();
+        applyKbFocus(false);
       });
     });
   }
 
-  function selectAnswer(key, value, advance = false) {
+  function goNextQuestion() {
+    if (state.chunkSize === 1) {
+      if (state.focusIndex < state.filteredPool.length - 1) {
+        state.focusIndex++;
+        state.kbIndex = 0;
+        renderPractice();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    if (state.kbIndex < state.visibleQuestions.length - 1) {
+      state.kbIndex++;
+      applyKbFocus(true);
+    }
+  }
+
+  function selectAnswer(key, value) {
+    const wasAnswered =
+      state.answers[key] !== undefined &&
+      state.answers[key] !== null &&
+      state.answers[key] !== "";
+
     state.answers[key] = value;
-    if (state.practiceMode === "immediate" || state.practiceMode === "review") {
+    const isImmediate = state.practiceMode === "immediate" || state.practiceMode === "review";
+    if (isImmediate) {
       state.revealed[key] = true;
     }
 
     const idx = state.visibleQuestions.findIndex((v) => v.key === key);
-    if (idx >= 0) state.kbIndex = idx;
+    if (idx >= 0) {
+      state.kbIndex = idx;
+      const item = state.visibleQuestions[idx];
+      if (!wasAnswered) {
+        const today = todayStr();
+        if (state.daily.date !== today) {
+          state.daily = { date: today, count: 0, streak: 0, bestStreak: 0 };
+        }
+        state.daily.count++;
+        if (isCorrectAnswer(item.q, value)) {
+          state.daily.streak++;
+          state.daily.bestStreak = Math.max(state.daily.bestStreak, state.daily.streak);
+        } else {
+          state.daily.streak = 0;
+        }
+      }
+    }
 
     saveCurrentAttempt();
     renderPractice();
 
-    if (advance && idx >= 0 && idx < state.visibleQuestions.length - 1) {
-      state.kbIndex = idx + 1;
-      applyKbFocus(true);
+    // まとめて解説モードのときだけ即次問へ自動移動（即座に解説モードでは解説を読めるようその場に留まる）
+    if (!isImmediate && idx >= 0) {
+      if (state.chunkSize === 1 && state.focusIndex < state.filteredPool.length - 1) {
+        state.focusIndex++;
+        state.kbIndex = 0;
+        renderPractice();
+      } else if (idx < state.visibleQuestions.length - 1) {
+        state.kbIndex = idx + 1;
+        applyKbFocus(true);
+      }
     }
   }
 
   function renderJumpBar() {
     const bar = $("jumpBar");
+    if (state.chunkSize === 1) {
+      // 1問集中モードでは前後10問のウィンドウだけ表示
+      const total = state.filteredPool.length;
+      const winStart = Math.floor(state.focusIndex / 10) * 10;
+      const winEnd = Math.min(total, winStart + 10);
+      const btns = [];
+      for (let i = winStart; i < winEnd; i++) {
+        const v = state.filteredPool[i];
+        const val = state.answers[v.key];
+        const hasAns = val !== undefined && val !== null && val !== "";
+        const showExp =
+          state.graded ||
+          ((state.practiceMode === "immediate" || state.practiceMode === "review") &&
+            !!state.revealed[v.key]);
+        const cls = ["jump-btn"];
+        if (showExp && hasAns) cls.push(isCorrectAnswer(v.q, val) ? "is-correct" : "is-wrong");
+        else if (hasAns) cls.push("is-answered");
+        if (i === state.focusIndex) cls.push("is-kb-focus");
+        btns.push(`<button type="button" class="${cls.join(" ")}" data-focus-jump="${i}">${v.q.qNum ?? i + 1}</button>`);
+      }
+      bar.innerHTML = btns.join("");
+      bar.querySelectorAll(".jump-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.focusIndex = Number(btn.dataset.focusJump);
+          state.kbIndex = 0;
+          renderPractice();
+        });
+      });
+      return;
+    }
+
     bar.innerHTML = state.visibleQuestions
       .map((v, i) => {
         const val = state.answers[v.key];
@@ -987,14 +1632,18 @@
 
   function applyKbFocus(scroll = false) {
     document.querySelectorAll(".q-card").forEach((c) => c.classList.remove("is-kb-active"));
-    document.querySelectorAll(".jump-btn").forEach((b) => b.classList.remove("is-kb-focus"));
+    if (state.chunkSize !== 1) {
+      document.querySelectorAll(".jump-btn").forEach((b) => b.classList.remove("is-kb-focus"));
+    }
     const card = $(`card_${state.kbIndex}`);
     if (card) {
       card.classList.add("is-kb-active");
       if (scroll) card.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    const jbtn = document.querySelector(`.jump-btn[data-jump="${state.kbIndex}"]`);
-    if (jbtn) jbtn.classList.add("is-kb-focus");
+    if (state.chunkSize !== 1) {
+      const jbtn = document.querySelector(`.jump-btn[data-jump="${state.kbIndex}"]`);
+      if (jbtn) jbtn.classList.add("is-kb-focus");
+    }
   }
 
   function focusFirstUnanswered() {
@@ -1006,21 +1655,57 @@
   }
 
   function updateProgressAndScore() {
-    const total = state.visibleQuestions.length;
+    const targetList = state.chunkSize === 1 ? state.filteredPool : state.visibleQuestions;
+    const total = targetList.length;
     let answered = 0;
     let correct = 0;
-    state.visibleQuestions.forEach((v) => {
+    const wrongKeys = [];
+    targetList.forEach((v) => {
       const val = state.answers[v.key];
       if (val !== undefined && val !== null && val !== "") {
         answered++;
         if (isCorrectAnswer(v.q, val)) correct++;
+        else wrongKeys.push(v.key);
       }
     });
     const pct = total ? Math.round((answered / total) * 100) : 0;
     $("progressFill").style.width = `${pct}%`;
-    $("progressText").textContent = `${answered} / ${total}（${pct}%）`;
+    const sliceLabel =
+      state.chunkSize === 1 || state.chunkSize === "all"
+        ? `${answered} / ${total}（${pct}%）`
+        : `このセット ${answered} / ${total}（${pct}%）`;
+    $("progressText").textContent = sliceLabel;
+
+    // コース全体進捗（ミニセット表示時）
+    const exam = state.examCache.get(state.currentExamId);
+    const totalExamQ = exam ? exam.totalQuestions : total;
+    const bankPill = $("totalBankProgress");
+    if (totalExamQ > total) {
+      const totalAns = Object.keys(state.answers).filter((k) => state.answers[k] !== "").length;
+      bankPill.hidden = false;
+      bankPill.textContent = `コース全体 ${totalAns}/${totalExamQ}`;
+    } else {
+      bankPill.hidden = true;
+    }
+
+    // 連続正解 & 今日の達成数
+    const streakPill = $("streakPill");
+    if (state.daily.streak >= 2) {
+      streakPill.hidden = false;
+      streakPill.textContent = `🔥 ${state.daily.streak}連続正解`;
+    } else {
+      streakPill.hidden = true;
+    }
+    const todayPill = $("todayPill");
+    if (state.daily.count > 0) {
+      todayPill.hidden = false;
+      todayPill.textContent = `今日 ${state.daily.count}問`;
+    } else {
+      todayPill.hidden = true;
+    }
 
     const banner = $("scoreBanner");
+    const actionsEl = $("scoreActions");
     if (state.graded && total > 0) {
       const rate = Math.round((correct / total) * 100);
       const passed = rate >= PASS_RATE;
@@ -1029,28 +1714,47 @@
       $("scorePct").textContent = `(${rate}%)`;
       $("scorePassBadge").hidden = !passed;
       $("scoreDetail").textContent = passed
-        ? `合格ライン（${PASS_RATE}%）をクリアしました！次のステージが解放されています。`
+        ? `合格ライン（${PASS_RATE}%）をクリアしました！`
         : `あと ${Math.max(0, Math.ceil((total * PASS_RATE) / 100) - correct)} 問で合格ライン（${PASS_RATE}%）です。`;
+      actionsEl.innerHTML = wrongKeys.length
+        ? `<button type="button" class="btn btn-sm btn-soft" id="btnBannerRevenge">誤答 ${wrongKeys.length}問だけ即リベンジ</button>`
+        : "";
+      const rev = $("btnBannerRevenge");
+      if (rev) {
+        rev.addEventListener("click", () => {
+          wrongKeys.forEach((k) => {
+            delete state.answers[k];
+            delete state.revealed[k];
+            delete state.reorderDraft[k];
+          });
+          state.revengeKeys = wrongKeys;
+          state.graded = false;
+          renderPractice();
+          focusFirstUnanswered();
+        });
+      }
     } else {
       banner.hidden = true;
+      actionsEl.innerHTML = "";
     }
   }
 
   function saveCurrentAttempt() {
     if (!state.user || !state.currentExamId) return;
     const exam = state.examCache.get(state.currentExamId);
-    const total = exam ? exam.totalQuestions : state.visibleQuestions.length;
+    const allItems = flattenExamQuestions(exam);
+    const total = allItems.length || (exam ? exam.totalQuestions : 0);
     let correct = 0;
     let answered = 0;
-    Object.keys(state.answers).forEach((k) => {
-      const v = state.visibleQuestions.find((item) => item.key === k);
-      if (v) {
+    allItems.forEach((v) => {
+      const val = state.answers[v.key];
+      if (val !== undefined && val !== null && val !== "") {
         answered++;
-        if (isCorrectAnswer(v.q, state.answers[k])) correct++;
+        if (isCorrectAnswer(v.q, val)) correct++;
       }
     });
     const rate = total ? Math.round((correct / total) * 100) : 0;
-    const passed = state.graded && rate >= PASS_RATE;
+    const passed = (state.graded && total > 0 && rate >= PASS_RATE) || !!state.passedStages[state.currentExamId];
     if (passed) state.passedStages[state.currentExamId] = true;
 
     const record = {
@@ -1171,7 +1875,7 @@
   }
 
   // =========================================================================
-  // キーボード操作（1〜4 / テンキー / ↑↓）
+  // キーボード操作（1〜4 / テンキー / Enter / ↑↓←→）
   // =========================================================================
   function setupKeyboard() {
     document.addEventListener("keydown", (e) => {
@@ -1188,19 +1892,36 @@
         const cur = state.visibleQuestions[state.kbIndex];
         if (cur && cur.q.options && cur.q.options.length >= digit) {
           e.preventDefault();
-          selectAnswer(cur.key, digit, true);
+          selectAnswer(cur.key, digit);
         }
         return;
       }
 
-      if (e.key === "ArrowDown") {
+      if (e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
-        state.kbIndex = Math.min(state.visibleQuestions.length - 1, state.kbIndex + 1);
-        applyKbFocus(true);
+        goNextQuestion();
+      } else if (e.key === "ArrowLeft" && state.chunkSize === 1) {
+        e.preventDefault();
+        if (state.focusIndex > 0) {
+          state.focusIndex--;
+          state.kbIndex = 0;
+          renderPractice();
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        goNextQuestion();
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        state.kbIndex = Math.max(0, state.kbIndex - 1);
-        applyKbFocus(true);
+        if (state.chunkSize === 1) {
+          if (state.focusIndex > 0) {
+            state.focusIndex--;
+            state.kbIndex = 0;
+            renderPractice();
+          }
+        } else {
+          state.kbIndex = Math.max(0, state.kbIndex - 1);
+          applyKbFocus(true);
+        }
       }
     });
   }
@@ -1271,7 +1992,6 @@
       }
     }
 
-    // ローカル保存データを集計（空ならデモ用ダミー1件を表示）
     $("adminDataSourceNote").textContent =
       "データソース：ローカル保存モード（Firebase接続後に全生徒の履歴を自動集計します）";
     const store = getLocalStateStore();
@@ -1348,7 +2068,6 @@
     $("kpiAvgRate").textContent = `平均正答率: ${totalQ ? overallRate + "%" : "--%"}`;
     $("kpiTime").textContent = `${Math.round(totalSec / 60)}分`;
 
-    // コース別バー
     const maxBar = Math.max(1, ...byExam.values());
     const barsEl = $("adminLevelBars");
     if (!byExam.size) {
@@ -1367,7 +2086,6 @@
         .join("");
     }
 
-    // 検索・ソート
     let filtered = rows.filter(
       (r) =>
         !q ||
@@ -1503,6 +2221,13 @@
     });
   }
 
+  function syncChunkPills() {
+    document.querySelectorAll("[data-chunk]").forEach((b) => {
+      const val = b.dataset.chunk === "all" ? "all" : Number(b.dataset.chunk);
+      b.classList.toggle("is-active", val === state.chunkSize);
+    });
+  }
+
   // =========================================================================
   // イベント配線
   // =========================================================================
@@ -1567,12 +2292,36 @@
       showView("auth");
     });
 
-    // Top mode toggle
+    // Top mode toggle & Quick Launch
     document.querySelectorAll("#viewTop .mode-seg").forEach((b) => {
       b.addEventListener("click", () => {
         state.topMode = b.dataset.mode;
         syncTopModePills();
       });
+    });
+
+    $("btnQuickJan10").addEventListener("click", async () => {
+      state.skill = "reading";
+      state.practiceMode = state.topMode;
+      syncSkillPills();
+      syncPracticeModePills();
+      await openExam("repegra_insight_twins", {
+        seasonFilter: "jan",
+        chunkSize: 10,
+        shuffle10: true
+      });
+      showView("practice");
+    });
+
+    $("btnQuickResume").addEventListener("click", async () => {
+      state.skill = "reading";
+      state.practiceMode = state.topMode;
+      syncSkillPills();
+      syncPracticeModePills();
+      const firstUnpassed =
+        JAN_CURATED_STEPS.find((s) => !state.passedStages[s.examId]) || JAN_CURATED_STEPS[0];
+      await openExam(firstUnpassed.examId, { chunkSize: 10 });
+      showView("practice");
     });
 
     // Practice controls
@@ -1589,16 +2338,107 @@
     $("examSelect").addEventListener("change", (e) => openExam(e.target.value));
     $("sectionFilter").addEventListener("change", (e) => {
       state.currentSectionFilter = e.target.value;
+      state.shuffleKeys = null;
+      state.revengeKeys = null;
+      state.setIndex = 0;
+      state.focusIndex = 0;
+      state.graded = false;
       renderPractice();
       focusFirstUnanswered();
     });
+    $("seasonFilter").addEventListener("change", (e) => {
+      state.seasonFilter = e.target.value;
+      state.shuffleKeys = null;
+      state.revengeKeys = null;
+      state.setIndex = 0;
+      state.focusIndex = 0;
+      state.graded = false;
+      renderPractice();
+      focusFirstUnanswered();
+    });
+    $("starsFilter").addEventListener("change", (e) => {
+      state.starsFilter = e.target.value;
+      state.shuffleKeys = null;
+      state.revengeKeys = null;
+      state.setIndex = 0;
+      state.focusIndex = 0;
+      state.graded = false;
+      renderPractice();
+      focusFirstUnanswered();
+    });
+    $("statusFilter").addEventListener("change", (e) => {
+      state.statusFilter = e.target.value;
+      state.shuffleKeys = null;
+      state.revengeKeys = null;
+      state.setIndex = 0;
+      state.focusIndex = 0;
+      state.graded = false;
+      renderPractice();
+      focusFirstUnanswered();
+    });
+
     document.querySelectorAll("[data-pmode]").forEach((b) => {
       b.addEventListener("click", () => {
         state.practiceMode = b.dataset.pmode;
+        state.setIndex = 0;
+        state.focusIndex = 0;
         syncPracticeModePills();
         renderPractice();
+        focusFirstUnanswered();
       });
     });
+
+    document.querySelectorAll("[data-chunk]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.chunkSize = b.dataset.chunk === "all" ? "all" : Number(b.dataset.chunk);
+        state.setIndex = 0;
+        state.focusIndex = 0;
+        state.graded = false;
+        syncChunkPills();
+        renderPractice();
+        focusFirstUnanswered();
+      });
+    });
+
+    $("btnShuffle10").addEventListener("click", () => startRandom10(true));
+    $("btnResetOrder").addEventListener("click", () => {
+      state.shuffleKeys = null;
+      state.revengeKeys = null;
+      state.setIndex = 0;
+      state.focusIndex = 0;
+      state.graded = false;
+      renderPractice();
+      focusFirstUnanswered();
+    });
+
+    // Mini-set navigator
+    $("btnPrevSet").addEventListener("click", () => {
+      if (state.setIndex > 0) {
+        state.setIndex--;
+        state.graded = false;
+        renderPractice();
+        focusFirstUnanswered();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+    $("btnNextSet").addEventListener("click", () => {
+      if (state.setIndex < getTotalSets() - 1) {
+        state.setIndex++;
+        state.graded = false;
+        renderPractice();
+        focusFirstUnanswered();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+    $("setSelect").addEventListener("change", (e) => {
+      state.setIndex = Number(e.target.value || 0);
+      state.graded = false;
+      renderPractice();
+      focusFirstUnanswered();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    $("btnJumpUnfinishedSet").addEventListener("click", () => jumpToFirstUnfinishedSet(true));
+
     $("btnTimerToggle").addEventListener("click", toggleTimer);
     $("btnTimerReset").addEventListener("click", () => {
       stopTimer();
@@ -1614,13 +2454,23 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     $("btnClear").addEventListener("click", () => {
-      if (!confirm("このセットの解答をクリアしますか？")) return;
-      state.answers = {};
-      state.revealed = {};
+      const msg =
+        state.chunkSize === "all"
+          ? "このコースの解答をすべてクリアしますか？"
+          : "表示中のミニセットの解答をクリアしますか？";
+      if (!confirm(msg)) return;
+      if (state.chunkSize === "all") {
+        state.answers = {};
+        state.revealed = {};
+        state.reorderDraft = {};
+      } else {
+        state.visibleQuestions.forEach((v) => {
+          delete state.answers[v.key];
+          delete state.revealed[v.key];
+          delete state.reorderDraft[v.key];
+        });
+      }
       state.graded = false;
-      state.elapsedSec = 0;
-      $("timerVal").textContent = "00:00";
-      stopTimer();
       saveCurrentAttempt();
       renderPractice();
       focusFirstUnanswered();

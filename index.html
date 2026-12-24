@@ -96,11 +96,18 @@
       <!-- 進研模試1月対策 キュレーションメニュー -->
       <section class="curated-box" aria-label="進研模試1月対策 おすすめルート">
         <div class="curated-head">
-          <span class="curated-badge">まずここから</span>
+          <div class="curated-head-row">
+            <span class="curated-badge">まずここから</span>
+            <span id="topTodayPill" class="today-pill" hidden></span>
+          </div>
           <h3 class="curated-title">進研模試 1月対策 おすすめルート</h3>
-          <p class="curated-desc">何から手をつければいいか迷ったら、STEP 1 から順番に取り組めば1月模試の頻出分野をひと通り仕上げられます。</p>
+          <p class="curated-desc">何から手をつければいいか迷ったら、STEP 1 から順番に。問題数が多いコースは<strong>10問ずつのミニセット</strong>でサクッと進められます。</p>
         </div>
         <div id="curatedStepsGrid" class="curated-grid"></div>
+        <div class="quick-launch-row">
+          <button type="button" id="btnQuickJan10" class="btn btn-pink">🎲 1月模試向け ランダム10問（約5分）</button>
+          <button type="button" id="btnQuickResume" class="btn btn-soft">▶ 続きから10問チャレンジ</button>
+        </div>
       </section>
 
       <h3 class="all-courses-heading">全コースから選ぶ</h3>
@@ -136,10 +143,46 @@
           </div>
         </div>
 
+        <!-- ミニセット切替・スマート絞り込みバー -->
+        <div class="ctrl-row ctrl-row-sub">
+          <div class="ctrl-group">
+            <div class="pill-group" role="group" aria-label="表示単位">
+              <button class="pill-btn" data-chunk="10">10問ずつ</button>
+              <button class="pill-btn" data-chunk="20">20問ずつ</button>
+              <button class="pill-btn" data-chunk="1">1問集中</button>
+              <button class="pill-btn" data-chunk="all">全問</button>
+            </div>
+            <button type="button" id="btnShuffle10" class="btn btn-sm btn-soft" title="未解答を優先して新しい10問をランダム抽出">🎲 ランダム10問</button>
+            <button type="button" id="btnResetOrder" class="btn btn-sm btn-ghost" hidden>番号順に戻す</button>
+          </div>
+          <div class="ctrl-group">
+            <select id="seasonFilter" class="ctrl-select ctrl-select-sm" aria-label="時期フィルタ">
+              <option value="all">時期：すべて</option>
+              <option value="jan">1月模試向け</option>
+              <option value="nov">11月基礎</option>
+              <option value="adv">高2発展</option>
+            </select>
+            <select id="starsFilter" class="ctrl-select ctrl-select-sm" aria-label="難易度フィルタ">
+              <option value="all">難易度：すべて</option>
+              <option value="1">★☆☆ 基礎</option>
+              <option value="2">★★☆ 標準</option>
+              <option value="3">★★★ 発展</option>
+            </select>
+            <select id="statusFilter" class="ctrl-select ctrl-select-sm" aria-label="状態フィルタ">
+              <option value="all">状態：すべて</option>
+              <option value="unanswered">未解答のみ</option>
+              <option value="wrong">誤答・要復習</option>
+            </select>
+          </div>
+        </div>
+
         <div class="ctrl-row">
           <div class="progress-wrap">
             <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
             <span id="progressText" class="progress-text">0 / 0</span>
+            <span id="totalBankProgress" class="bank-progress-pill" hidden></span>
+            <span id="streakPill" class="streak-pill" hidden></span>
+            <span id="todayPill" class="today-pill" hidden></span>
           </div>
           <div class="ctrl-group">
             <div class="timer-box">
@@ -147,7 +190,7 @@
               <button id="btnTimerToggle" class="btn btn-sm">開始</button>
               <button id="btnTimerReset" class="btn btn-sm btn-ghost">リセット</button>
             </div>
-            <button id="btnGrade" class="btn btn-pink">採点する</button>
+            <button id="btnGrade" class="btn btn-pink">このセットを採点</button>
             <button id="btnClear" class="btn btn-ghost">解答クリア</button>
           </div>
         </div>
@@ -157,6 +200,19 @@
       <div id="stageBar" class="stage-bar no-print">
         <div id="stagePills" class="stage-pills"></div>
         <span id="teacherStatusBadge" class="teacher-badge" hidden>先生モード: 全開放</span>
+      </div>
+
+      <!-- ミニセット切替ナビ（10問 / 20問分割時に表示） -->
+      <div id="setNavBar" class="set-nav-bar no-print" hidden>
+        <div class="ctrl-group">
+          <button type="button" id="btnPrevSet" class="btn btn-sm">← 前のセット</button>
+          <select id="setSelect" class="ctrl-select ctrl-select-sm" aria-label="ミニセット選択"></select>
+          <button type="button" id="btnNextSet" class="btn btn-sm btn-soft">次のセット →</button>
+        </div>
+        <div class="ctrl-group">
+          <span id="setSummaryMeta" class="set-meta"></span>
+          <button type="button" id="btnJumpUnfinishedSet" class="btn btn-sm btn-ghost">未完了セットへ</button>
+        </div>
       </div>
 
       <!-- 設問ジャンプバー -->
@@ -170,14 +226,18 @@
           <span id="scorePassBadge" class="result-pill ok" hidden>★合格</span>
         </div>
         <div id="scoreDetail" style="font-size:13px; color:var(--muted);"></div>
+        <div id="scoreActions" class="ctrl-group no-print"></div>
       </div>
 
-      <p class="kb-hint no-print">
-        操作ヒント：<kbd>1</kbd>〜<kbd>4</kbd>（テンキー可）で解答＆次問へ自動移動 ／ <kbd>↑</kbd><kbd>↓</kbd> で前後移動 ／ 解説内の英単語をドラッグ選択すると Weblio 検索が開きます。
+      <p id="kbHintText" class="kb-hint no-print">
+        操作ヒント：<kbd>1</kbd>〜<kbd>4</kbd> で解答 ／ <kbd>Enter</kbd>・<kbd>↓</kbd> で次の問題へ ／ <kbd>↑</kbd> で前の問題へ ／ 解説内の英単語ドラッグで Weblio 検索。
       </p>
 
       <!-- 問題描画コンテナ -->
       <div id="practiceContent"></div>
+
+      <!-- ミニセット完了／1問集中ナビ -->
+      <div id="practiceFooter" class="practice-footer no-print"></div>
     </section>
 
     <!-- 4. 管理者ダッシュボード（管理者のみ） -->
